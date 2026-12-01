@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- n8n verification: operation names no longer repeat their resource (User: **Create**, **Delete**, **List**; DM: **Send**). Only the labels change, so existing workflows keep working.
+
 ## 0.14.0
 
 - New **TikTok Ad** resource (launch release: published when TikTok Ads is switched on for every customer). Ads on your own TikTok ad account: TikTok charges the spend, Upload-Post never does, and everything is created paused unless Status is Active.
