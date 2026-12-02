@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+
+- New **Pinterest Ad** resource. Ads on your own Pinterest ad account: Pinterest charges the spend, Upload-Post never does, and everything is created paused unless Status is Active. Amounts are in the ad account's currency (the node converts them to Pinterest's micro-currency).
+  - **Get Connect Link**, **List Accounts**, **Get Account**, **Disconnect Account**; the ad account is chosen with Profile or Ad Account ID (sent in the `X-Ads-Account-Id` header, never in the URL). Connecting ads does not change the Pinterest publishing connection.
+  - **Create / List / Update** campaigns (objective, daily spend cap), ad groups (billable event, bid, daily budget, countries) and ads (a Pin from **List Pins**, creative type, destination URL), with **Additional Fields (JSON)** for any other Pinterest field; **Pause**, **Resume** and **Archive** at each level.
+  - **Get Insights** by ad account, campaign, ad group or ad (dates, granularity, columns).
+  - **Call API** for any other ads operation of Pinterest API v5 (audiences, keywords, conversion tags, targeting values, reports...), listed by **List API Operations**; deleting needs Confirm Delete.
+
 ## 0.14.1
 
 - n8n verification: operation names no longer repeat their resource (User: **Create**, **Delete**, **List**; DM: **Send**). Only the labels change, so existing workflows keep working.

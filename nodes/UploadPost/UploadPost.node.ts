@@ -30,6 +30,7 @@ import {
 } from './YouTubeOperations';
 import { buildPhoneNumberRequest, phoneNumberProperties, withPhoneNumberNextStep } from './PhoneNumberOperations';
 import { buildTiktokAdsRequest, tiktokAdsProperties } from './TikTokAdsOperations';
+import { buildPinterestAdsRequest, pinterestAdsProperties } from './PinterestAdsOperations';
 
 const MANUAL_USER_VALUE = '__manual_user__';
 const MANUAL_FACEBOOK_VALUE = '__manual_facebook__';
@@ -2747,6 +2748,9 @@ const buildRequestConfig = async (ctx: ExecutionContext): Promise<RequestConfig>
 	if (resource === 'tiktokAds') {
 		return buildTiktokAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
+	if (resource === 'pinterestAds') {
+		return buildPinterestAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
+	}
 	if (resource === 'youtube') {
 		return buildYoutubeRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
@@ -2949,6 +2953,7 @@ export class UploadPost implements INodeType {
 					{ name: 'Google Business', value: 'googleBusiness' },
 					{ name: 'Insight', value: 'insights' },
 					{ name: 'Phone Number', value: 'phoneNumbers' },
+					{ name: 'Pinterest Ad', value: 'pinterestAds' },
 					{ name: 'Post Action', value: 'postActions' },
 					{ name: 'Queue & Best Time', value: 'queue' },
 					{ name: 'Status & History', value: 'monitoring' },
@@ -2964,6 +2969,7 @@ export class UploadPost implements INodeType {
 			...youtubeProperties,
 			...phoneNumberProperties,
 			...tiktokAdsProperties,
+			...pinterestAdsProperties,
 			{
 				displayName: 'Operation',
 				name: 'operation',

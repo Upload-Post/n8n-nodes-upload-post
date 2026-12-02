@@ -244,6 +244,16 @@ Run TikTok ads on your own TikTok ad account ([guide](https://docs.upload-post.c
 - **Get Report**: spend, impressions, clicks, CTR, CPC, CPM, reach, video views and follows by level, with a breakdown by day, age, gender, country or platform.
 - **List Countries** (per goal), **List Interests**, **List Audiences**, **Create Customer File Audience** (emails or phones, hashed with SHA-256 before they leave Upload-Post), **Create Lookalike Audience**, **Delete Audience**, **Upload Video** / **Upload Image** (by URL, for ads of a new video).
 
+### Pinterest Ad Actions
+
+Run Pinterest ads on your own Pinterest ad account ([guide](https://docs.upload-post.com/api/pinterest-ads)). Pinterest charges the ad spend to that ad account; Upload-Post never does. Everything is created **paused** unless Status is Active. Amounts are in the ad account's currency.
+- **Get Connect Link**: the Pinterest page where the ad account owner approves Upload-Post (optional Profile to link it, Redirect URL). Your Pinterest publishing connection is not changed. **List Accounts**, **Get Account**, **Disconnect Account** (or only unlink a profile; campaigns keep running in Pinterest).
+- Pick the ad account with **Profile** (only the account linked to it) or **Ad Account ID**; empty = the only one or the default one.
+- **Create Campaign** (Objective, Daily Spend Cap: with it, ad groups must not have their own budget), **Create Ad Group** (Campaign ID, Billable Event, Bid, Daily Budget only when the campaign has no cap, Countries), **Create Ad** (a Pin from **List Pins**; Creative Type VIDEO for a video Pin), **List Campaigns / Ad Groups / Ads** (Statuses, IDs, bookmark paging) and **Update** at each level. **Additional Fields (JSON)** takes any other Pinterest field with its own name (money in micro-currency: 1 = 1000000). Pinterest refuses some items with a reason: they come back in `errors`.
+- **Pause**, **Resume** (can start spending right away) and **Archive** (cannot be undone) for campaigns, ad groups and ads.
+- **Get Insights**: spend, impressions, clicks, CTR and more by ad account, campaign, ad group or ad; up to 90 days per request, by day, hour, week, month or in total.
+- **Call API**: any other ads operation of Pinterest API v5 (audiences, customer lists, keywords, conversion tags, targeting values, reports...) by method and endpoint; **List API Operations** lists them. Deleting needs Confirm Delete. Operations still in beta at Pinterest answer `503 pinterest_ads_feature_disabled`.
+
 ### Scheduled Posts
 - **List Scheduled Posts**: Lists future scheduled jobs.
 - **Cancel Scheduled Post**: Cancels a scheduled job by its Job ID.
