@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.1
+
+- **Instagram caption**: Description (Optional) is now shown and sent for Instagram, and there is a new **Instagram Description (Override)**. The caption is Instagram Description, else Instagram Title (unless it is just a copy of the title and a Description is set), else Description, else the title; they are never joined. Before, the node did not send Description when Instagram was the only network with one.
+- **Comment Action** offers **Facebook** (hide, unhide, like, unlike). Post ID on Facebook is `{pageId}_{postId}`, as Get Post Comments returns it: it tells the API which Page the comment is on. Delete Comment on Facebook should set Post ID the same way.
+- The **Pinterest board** picker sends the profile as `user` (the standard name) as well as `profile`. With several Pinterest accounts and no profile, the API returns the first one's boards.
+
 ## 0.15.0
 
 - New **Pinterest Ad** resource. Ads on your own Pinterest ad account: Pinterest charges the spend, Upload-Post never does, and everything is created paused unless Status is Active. Amounts are in the ad account's currency (the node converts them to Pinterest's micro-currency).

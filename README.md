@@ -506,9 +506,10 @@ If you saw duplicate posts on an older version of this node, upgrade: versions b
 - **`Title / Main Content`**: Generic title used across platforms.
 - **Platform Title Overrides**: `[platform]_title` (e.g., `x_title`, `pinterest_title`, `threads_title`).
   - Available for: instagram, facebook, tiktok, linkedin, x, youtube, pinterest, threads
-- **`Description (Optional)`**: Generic description used for LinkedIn, Facebook, YouTube, Pinterest, TikTok when supported.
+- **`Description (Optional)`**: Generic description used for LinkedIn, Facebook, YouTube, Pinterest, TikTok when supported, and as the Instagram caption.
 - **Platform Description Overrides**: `[platform]_description` (e.g., `youtube_description`, `linkedin_description`).
-  - Available for: facebook, tiktok, linkedin, youtube, pinterest
+  - Available for: facebook, tiktok, linkedin, youtube, pinterest, instagram
+- **Instagram caption**: Instagram Description, else Instagram Title (unless it is just a copy of the title and a Description is set), else Description, else the title. They are never joined.
 - **`First Comment`**: Generic first comment posted right after publishing.
 - **Platform First Comment Overrides**: `[platform]_first_comment` (e.g., `instagram_first_comment`, `tiktok_first_comment`).
   - Available for: instagram, facebook, x, threads, youtube (video only), reddit, bluesky, linkedin, tiktok (media only).

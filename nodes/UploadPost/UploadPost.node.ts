@@ -354,7 +354,7 @@ const PLATFORM_SUPPORT: Record<UploadOperation, string[]> = {
 	uploadDocument: ['linkedin', 'telegram'],
 };
 
-const DESCRIPTION_ENABLED_PLATFORMS = new Set(['linkedin', 'facebook', 'youtube', 'pinterest', 'tiktok']);
+const DESCRIPTION_ENABLED_PLATFORMS = new Set(['linkedin', 'facebook', 'youtube', 'pinterest', 'tiktok', 'instagram']);
 
 const TITLE_OVERRIDES: Array<{
 	platform: string;
@@ -393,6 +393,7 @@ const DESCRIPTION_OVERRIDES: Array<{
 	{ platform: 'facebook', param: 'facebookDescription', field: 'facebook_description', operations: ['uploadPhotos', 'uploadVideo'] },
 	{ platform: 'tiktok', param: 'tiktokDescription', field: 'tiktok_description', operations: ['uploadPhotos'] },
 	{ platform: 'pinterest', param: 'pinterestDescription', field: 'pinterest_description', operations: ['uploadPhotos', 'uploadVideo'] },
+	{ platform: 'instagram', param: 'instagramDescription', field: 'instagram_description', operations: ['uploadPhotos', 'uploadVideo'] },
 ];
 
 const FIRST_COMMENT_OVERRIDES: Array<{
@@ -3175,10 +3176,11 @@ export class UploadPost implements INodeType {
 				type: 'options',
 				required: true,
 				options: [
+					{ name: 'Facebook', value: 'facebook' },
 					{ name: 'TikTok', value: 'tiktok' },
 				],
 				default: 'tiktok',
-				description: 'Network the comment lives on. TikTok is the network that answers this question today; any other one replies with platform_not_supported and the list of the ones that can. On TikTok the profile needs the "comments" capability (see the capabilities array returned by List Users); an account connected before that capability existed has to reconnect TikTok.',
+				description: 'Network the comment lives on. Facebook: hide, unhide, like and unlike (pin answers 400). On TikTok the profile needs the "comments" capability (see the capabilities array returned by List Users); an account connected before that capability existed has to reconnect TikTok.',
 				displayOptions: { show: { resource: ['instagram'], operation: ['commentAction'] } },
 			},
 			{
@@ -3204,7 +3206,7 @@ export class UploadPost implements INodeType {
 				type: 'string',
 				required: true,
 				default: '',
-				description: 'Native ID of the post the comment hangs from, as the platform assigns it (on TikTok, the video ID). Required to hide, unhide, pin or unpin; it is not sent for like or unlike, which the API rejects when it carries a post.',
+				description: 'Native ID of the post the comment hangs from, as the platform assigns it (on TikTok, the video ID; on Facebook, {pageId}_{postId} as Get Post Comments returns it, which tells the API the Page). Required to hide, unhide, pin or unpin; it is not sent for like or unlike, which the API rejects when it carries a post.',
 				displayOptions: {
 					show: {
 						resource: ['instagram'],
@@ -3246,7 +3248,7 @@ export class UploadPost implements INodeType {
 				name: 'createCommentPostId',
 				type: 'string',
 				default: '',
-				description: 'Native post ID for a top-level comment. Required on TikTok (video ID) even when replying. LinkedIn uses the post URN.',
+				description: 'Native post ID for a top-level comment. Required on TikTok (video ID) even when replying. LinkedIn uses the post URN. Facebook: set it to delete too, as {pageId}_{postId} (as Get Post Comments returns it), so the API finds the comment\'s Page.',
 				displayOptions: {
 					show: {
 						resource: ['instagram'],
@@ -4508,7 +4510,7 @@ export class UploadPost implements INodeType {
 					name: 'instagramTitle',
 					type: 'string',
 					default: '',
-					description: 'Optional override for Instagram title',
+					description: 'Instagram caption when Instagram Description is empty. If it is just a copy of the title and a Description is set, the Description is used instead.',
 					displayOptions: { show: { operation: ['uploadPhotos','uploadVideo','uploadText'], platform: ['instagram', '__manual_platform__'] } },
 				},
 				{
@@ -4646,11 +4648,11 @@ export class UploadPost implements INodeType {
 				name: 'description',
 				type: 'string',
 				default: '',
-				description: 'Optional extended description used for LinkedIn commentary, Facebook description/message, YouTube video description, Pinterest description, and TikTok photo captions. Other platforms ignore it. When empty we fall back to the main title where a description is required. Platform-specific overrides below take precedence.',
+				description: 'Optional extended description used for LinkedIn commentary, Facebook description/message, YouTube video description, Pinterest description, TikTok photo captions and the Instagram caption (instead of the title; the two are never joined). Other platforms ignore it. When empty we fall back to the main title where a description is required. Platform-specific overrides below take precedence.',
 				displayOptions: {
 					show: {
 						operation: ['uploadPhotos', 'uploadVideo'],
-						platform: ['linkedin', 'facebook', 'youtube', 'pinterest', 'tiktok', '__manual_platform__']
+						platform: ['linkedin', 'facebook', 'youtube', 'pinterest', 'tiktok', 'instagram', '__manual_platform__']
 					}
 				},
 			},
@@ -4661,6 +4663,14 @@ export class UploadPost implements INodeType {
 				default: '',
 				description: 'Override for Facebook description/message when supported (Reels/feed, albums). Falls back to the main title when empty.',
 				displayOptions: { show: { operation: ['uploadPhotos','uploadVideo'], platform: ['facebook', '__manual_platform__'] } },
+			},
+			{
+				displayName: 'Instagram Description (Override)',
+				name: 'instagramDescription',
+				type: 'string',
+				default: '',
+				description: 'Instagram caption. Wins over everything else: Instagram Description, then Instagram Title, then Description, then the title (never joined).',
+				displayOptions: { show: { operation: ['uploadPhotos','uploadVideo'], platform: ['instagram', '__manual_platform__'] } },
 			},
 			{
 				displayName: 'TikTok Description (Override)',
@@ -8176,7 +8186,11 @@ export class UploadPost implements INodeType {
 				try {
 					const profile = (this.getCurrentNodeParameter('user') as string | undefined) || '';
 					const qs: IDataObject = {};
-					if (profile) qs.profile = profile;
+					// `user` is the standard name; `profile` keeps older API versions working.
+					if (profile) {
+						qs.user = profile;
+						qs.profile = profile;
+					}
 					const options: IHttpRequestOptions = {
 						url: 'https://api.upload-post.com/api/uploadposts/pinterest/boards',
 						method: 'GET',
