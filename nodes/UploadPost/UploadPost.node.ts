@@ -115,6 +115,9 @@ const parseJsonIfNeeded = (data: any): any => {
 		try {
 			return JSON.parse(data);
 		} catch {
+			// Deliberate: a body that is not JSON (plain text, an HTML error
+			// page) is returned as it came. Every caller handles a string: it
+			// becomes the item data or the message of the NodeApiError it throws.
 			return data;
 		}
 	}
@@ -266,8 +269,14 @@ const fetchNotificationChannels = async (ctx: ExecutionContext): Promise<IDataOb
 		});
 		const channels = ((current as IDataObject)?.notifications as IDataObject)?.channels;
 		return (channels as IDataObject) ?? {};
-	} catch {
-		return {};
+	} catch (error) {
+		// Never fall back to {}: the update would then drop the saved channels.
+		// Fail the item and send nothing.
+		throw new NodeApiError(ctx.node.getNode(), error as JsonObject, {
+			itemIndex: ctx.itemIndex,
+			message: 'Could not read the current notification channels, so the update was not sent',
+			description: 'Sending it without them would drop the saved Telegram, Slack and WhatsApp channels. Try again.',
+		});
 	}
 };
 
@@ -280,6 +289,10 @@ const getRunIndex = (ctx: ExecutionContext): number => {
 		const runIndex = ctx.node.getWorkflowDataProxy(ctx.itemIndex).$thisRunIndex;
 		return typeof runIndex === 'number' && Number.isFinite(runIndex) ? runIndex : 0;
 	} catch {
+		// Deliberate: the workflow data proxy can be missing (e.g. a partial or
+		// test execution). 0 is the run index of a node that runs once, and the
+		// key still carries the execution, node, item and content hash, so a
+		// retry keeps its key and a different post still gets another one.
 		return 0;
 	}
 };
@@ -2089,6 +2102,7 @@ const parseJsonArrayParameter = (ctx: ExecutionContext, name: string, label: str
 		try {
 			parsed = JSON.parse(trimmed);
 		} catch {
+			// Not JSON: left undefined so the error below names the field.
 			parsed = undefined;
 		}
 	}

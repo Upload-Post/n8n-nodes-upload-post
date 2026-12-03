@@ -89,3 +89,15 @@ test('Pinterest boards picker sends user and profile', async () => {
 	assert.equal(calls.length, 1);
 	assert.deepEqual(calls[0].qs, { user: 'acme', profile: 'acme' });
 });
+
+test('Notification preferences: a failed read of the channels sends no update', async () => {
+	const calls = [];
+	const ctx = context({ resource: 'users', operation: 'updateNotificationPrefs', webhookEnabled: true }, calls);
+	ctx.helpers.httpRequestWithAuthentication = async (_credential, options) => {
+		calls.push(options);
+		throw new Error('connect ECONNRESET');
+	};
+	await assert.rejects(new UploadPost().execute.call(ctx), /Could not read the current notification channels/);
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].method, 'GET');
+});

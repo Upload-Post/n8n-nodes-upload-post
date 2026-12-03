@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2
+
+- n8n verification: no error is swallowed silently. **Update Notification Preferences** now fails the item, and sends nothing, when it cannot read the saved channels (before, it went on as if there were none, and the update could drop the saved Telegram, Slack and WhatsApp channels). The other two fallbacks (a non-JSON API body kept as text, run index 0 for the idempotency key when n8n does not give one) are deliberate and now say why.
+
 ## 0.15.1
 
 - **Instagram caption**: Description (Optional) is now shown and sent for Instagram, and there is a new **Instagram Description (Override)**. The caption is Instagram Description, else Instagram Title (unless it is just a copy of the title and a Description is set), else Description, else the title; they are never joined. Before, the node did not send Description when Instagram was the only network with one.
