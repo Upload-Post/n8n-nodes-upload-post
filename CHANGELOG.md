@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.3
+
+- **Upload Video → Facebook Reels Over 90 Seconds** (shown for Reels): Meta's Reels take 3-90 s. **Publish Whole as Page Video** (the default) lets the API publish a longer Reel entire as a regular Page video, with a warning in the result (collaborators and the AI label are then ignored); **Trim to 90 Seconds** sends `facebook_long_reel=trim` to cut it and keep it a Reel, as before.
+
 ## 0.15.2
 
 - n8n verification: no error is swallowed silently. **Update Notification Preferences** now fails the item, and sends nothing, when it cannot read the saved channels (before, it went on as if there were none, and the update could drop the saved Telegram, Slack and WhatsApp channels). The other two fallbacks (a non-JSON API body kept as text, run index 0 for the idempotency key when n8n does not give one) are deliberate and now say why.

@@ -671,6 +671,15 @@ const applyFacebookOptions = (ctx: ExecutionContext, operation: UploadOperation,
 		if (facebookMediaType) {
 			formData.facebook_media_type = facebookMediaType;
 		}
+		if (!facebookMediaType || facebookMediaType === 'REELS') {
+			// A Reel over 90 s: the API publishes it whole as a Page video by
+			// default. Only the non-default choice is sent, so the API default
+			// keeps deciding when the field is left alone.
+			const facebookLongReel = ctx.node.getNodeParameter('facebookLongReel', ctx.itemIndex, 'video') as string;
+			if (facebookLongReel === 'trim') {
+				formData.facebook_long_reel = 'trim';
+			}
+		}
 		if (facebookMediaType === 'VIDEO') {
 			const facebookThumbnailUrl = ctx.node.getNodeParameter('facebookThumbnailUrl', ctx.itemIndex, '') as string;
 			if (facebookThumbnailUrl) {
@@ -5995,6 +6004,24 @@ export class UploadPost implements INodeType {
 					show: {
 						operation: ['uploadVideo'],
 						platform: ['facebook', '__manual_platform__']
+					},
+				},
+			},
+			{
+				displayName: 'Facebook Reels Over 90 Seconds',
+				name: 'facebookLongReel',
+				type: 'options',
+				options: [
+					{ name: 'Publish Whole as Page Video', value: 'video' },
+					{ name: 'Trim to 90 Seconds', value: 'trim' },
+				],
+				default: 'video',
+				description: "What Facebook does with a Reel longer than 90 seconds (Meta's Reels limit). Publish Whole as Page Video posts it entire as a regular Page video, with a warning in the result (collaborators and the AI label are then ignored); Trim to 90 Seconds cuts it and keeps it a Reel.",
+				displayOptions: {
+					show: {
+						operation: ['uploadVideo'],
+						platform: ['facebook', '__manual_platform__'],
+						facebookMediaType: ['REELS'],
 					},
 				},
 			},

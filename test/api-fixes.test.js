@@ -101,3 +101,23 @@ test('Notification preferences: a failed read of the channels sends no update', 
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0].method, 'GET');
 });
+
+const facebookReel = (extra) => ({
+	resource: 'uploads',
+	operation: 'uploadVideo',
+	user: 'acme',
+	title: 'Hello',
+	uploadAsync: false,
+	video: 'https://example.com/v.mp4',
+	platform: ['facebook'],
+	facebookPageId: '1045',
+	facebookMediaType: 'REELS',
+	...extra,
+});
+
+test('Facebook: a long Reel is left to the API default unless Trim is chosen', async () => {
+	assert.equal(formFields(await run(facebookReel({}))).facebook_long_reel, undefined);
+	assert.equal(formFields(await run(facebookReel({ facebookLongReel: 'video' }))).facebook_long_reel, undefined);
+	assert.equal(formFields(await run(facebookReel({ facebookLongReel: 'trim' }))).facebook_long_reel, 'trim');
+	assert.equal(formFields(await run(facebookReel({ facebookMediaType: 'STORIES', facebookLongReel: 'trim' }))).facebook_long_reel, undefined);
+});
