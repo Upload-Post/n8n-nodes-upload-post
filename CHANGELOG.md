@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+
+- **Direct Message → Facebook Messenger**: Send and List Conversations offer Platform **Facebook Messenger** (`platform: facebook`). Messages go from the Facebook Page connected to the profile (**Page ID** for another connected Page) to the person's PSID (the sender ID in `dm_received`), within 24 hours of their last message (`400 dm_window_blocked` after that). Send takes Message (up to 2,000 characters), **Buttons** (link or postback **Payload**, up to 3), **Quick Replies** (up to 13), **Attachments** (image, video, audio, file by HTTPS URL or `attachment_id`), Reply To, sender actions Typing On / Typing Off / Mark Seen and Extra Fields (JSON).
+- **Upload WhatsApp or Messenger Media** (was Upload WhatsApp Media; same operation) has a **Platform** option: Facebook Messenger uploads a reusable attachment of the Page (up to 25 MB, optional Page ID) and returns an `attachment_id`. Media Type adds File.
+- Facebook accounts connected before Messenger was available must reconnect Facebook once: until then the calls fail with `403 messenger_reconnect_required` and a `reconnect_url`.
+
 ## 0.15.3
 
 - **Upload Video → Facebook Reels Over 90 Seconds** (shown for Reels): Meta's Reels take 3-90 s. **Publish Whole as Page Video** (the default) lets the API publish a longer Reel entire as a regular Page video, with a warning in the result (collaborators and the AI label are then ignored); **Trim to 90 Seconds** sends `facebook_long_reel=trim` to cut it and keep it a Reel, as before.

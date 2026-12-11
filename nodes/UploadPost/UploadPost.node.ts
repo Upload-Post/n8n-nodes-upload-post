@@ -2221,6 +2221,21 @@ const applyWhatsappSendFields = (ctx: ExecutionContext, body: IDataObject) => {
 	}
 };
 
+/** Messenger (platform facebook) fields of /dms/send: page, quick replies and attachments. */
+const applyMessengerSendFields = (ctx: ExecutionContext, body: IDataObject) => {
+	const param = <T>(name: string, fallback: T): T => ctx.node.getNodeParameter(name, ctx.itemIndex, fallback) as T;
+	const pageId = String(param('dmPageId', '') ?? '').trim();
+	if (pageId) body.page_id = pageId;
+	const quickReplies = ((param('dmMessengerQuickReplies', {} as IDataObject).reply as IDataObject[] | undefined) ?? [])
+		.filter(reply => reply.title)
+		.map(reply => (reply.payload ? { title: reply.title, payload: reply.payload } : reply.title));
+	if (quickReplies.length > 0) body.quick_replies = quickReplies;
+	const attachments = ((param('dmMessengerAttachments', {} as IDataObject).attachment as IDataObject[] | undefined) ?? [])
+		.filter(item => item.url || item.attachmentId)
+		.map(item => (item.attachmentId ? { type: item.type || 'image', attachment_id: item.attachmentId } : { type: item.type || 'image', url: item.url }));
+	if (attachments.length > 0) body.attachments = attachments;
+};
+
 const DM_CONTENT_FIELDS = ['message', 'sender_action', 'attachments', 'template', 'location', 'contacts', 'reaction'];
 
 const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => {
@@ -2248,7 +2263,9 @@ const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => 
 						? 'Set Recipient ID (handle, DID or profile link) or Conversation ID.'
 						: platform === 'whatsapp'
 							? 'Recipient ID (the phone number in international format, e.g. +34600111222) is required.'
-							: 'Recipient ID is required.',
+							: platform === 'facebook'
+								? 'Recipient ID (the PSID: sender.id of the dm_received webhook) is required.'
+								: 'Recipient ID is required.',
 					{ itemIndex: ctx.itemIndex },
 				);
 			}
@@ -2264,7 +2281,10 @@ const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => 
 				applyWhatsappSendFields(ctx, body);
 				Object.assign(body, parseJsonObjectParameter(ctx, 'dmExtraFields', 'Extra Fields (JSON)'));
 			} else {
-				const senderAction = param(platform === 'bluesky' ? 'dmBlueskySenderAction' : 'dmInstagramSenderAction', '');
+				const senderAction = param(
+					platform === 'bluesky' ? 'dmBlueskySenderAction' : platform === 'facebook' ? 'dmMessengerSenderAction' : 'dmInstagramSenderAction',
+					'',
+				);
 				if (senderAction) {
 					body.sender_action = senderAction;
 					const messageId = text('dmMessageId', '');
@@ -2285,9 +2305,10 @@ const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => 
 				} else {
 					const buttons = param('dmButtons', {} as IDataObject);
 					const buttonList = ((buttons.button as IDataObject[] | undefined) ?? [])
-						.filter(button => button.title && button.url)
-						.map(button => ({ title: button.title, url: button.url }));
+						.filter(button => button.title && (button.url || (platform === 'facebook' && button.payload)))
+						.map(button => (button.url ? { title: button.title, url: button.url } : { title: button.title, payload: button.payload }));
 					if (buttonList.length > 0) body.buttons = buttonList;
+					if (platform === 'facebook') applyMessengerSendFields(ctx, body);
 					Object.assign(body, parseJsonObjectParameter(ctx, 'dmExtraFields', 'Extra Fields (JSON)'));
 				}
 			}
@@ -2298,7 +2319,9 @@ const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => 
 					ctx.node.getNode(),
 					platform === 'whatsapp'
 						? 'Message is required unless you send a template, attachments, a location, contacts or an action (react, mark read, typing).'
-						: 'Message is required unless you send a Sender Action or share a post.',
+						: platform === 'facebook'
+							? 'Message is required unless you send attachments or a Sender Action.'
+							: 'Message is required unless you send a Sender Action or share a post.',
 					{ itemIndex: ctx.itemIndex },
 				);
 			}
@@ -2324,6 +2347,7 @@ const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => 
 					['dmReadState', 'read_state'],
 				);
 			}
+			if (platform === 'facebook') stringParams.push(['dmPageId', 'page_id']);
 			for (const [name, field] of stringParams) {
 				const value = param(name, '');
 				if (value) qs[field] = value;
@@ -2333,9 +2357,14 @@ const buildDmRequest = async (ctx: ExecutionContext): Promise<RequestConfig> => 
 		case 'uploadDmMedia': {
 			const property = text('dmMediaBinaryProperty', 'data').trim() || 'data';
 			const file = await getBinaryFieldFromItem(ctx, property, 'Binary data for media property');
-			const formData: IDataObject = { platform: 'whatsapp', user, file: file as unknown as IDataObject };
+			const mediaPlatform = text('dmMediaPlatform', 'whatsapp') || 'whatsapp';
+			const formData: IDataObject = { platform: mediaPlatform, user, file: file as unknown as IDataObject };
 			const type = text('dmMediaType', '');
 			if (type) formData.type = type;
+			if (mediaPlatform === 'facebook') {
+				const pageId = text('dmMediaPageId', '').trim();
+				if (pageId) formData.page_id = pageId;
+			}
 			return {
 				endpoint: '/uploadposts/dms/media',
 				method: 'POST',
@@ -3430,13 +3459,13 @@ export class UploadPost implements INodeType {
 					{ name: 'Download WhatsApp Media', value: 'downloadDmMedia', action: 'Download whatsapp media', description: 'Download the file of a WhatsApp media_id (an image, audio, video or document someone sent you, from List Conversations or the dm_received webhook) as binary data' },
 					{ name: 'Get Instagram Ice Breakers and Menu', value: 'getInstagramMessagingProfile', action: 'Get instagram ice breakers and menu', description: 'Read the ice breakers (starter questions) and the persistent menu of the Instagram inbox. Instagram Login connections only.' },
 					{ name: 'Get WhatsApp Business Profile', value: 'getWhatsappProfile', action: 'Get the whatsapp business profile', description: 'Read the business profile of the connected WhatsApp number (about, address, description, email, websites, category, photo) plus its phone number and verified name' },
-					{ name: 'List Conversations', value: 'listDmConversations', action: 'List DM conversations', description: 'List the DM conversations of the account connected to a profile (Instagram, WhatsApp or Bluesky), newest first, with participants and recent messages' },
+					{ name: 'List Conversations', value: 'listDmConversations', action: 'List DM conversations', description: 'List the DM conversations of the account connected to a profile (Instagram, Facebook Messenger, WhatsApp or Bluesky), newest first, with participants and recent messages' },
 					{ name: 'List WhatsApp QR Codes', value: 'listWhatsappQrCodes', action: 'List whatsapp QR codes', description: 'List the QR codes / wa.me links of the WhatsApp number, with their prefilled message and image URL' },
 					{ name: 'List WhatsApp Templates', value: 'listDmTemplates', action: 'List whatsapp message templates', description: 'List the message templates of the WhatsApp Business account, with status (APPROVED, PENDING, REJECTED...), category, language and components' },
-					{ name: 'Send', value: 'sendDm', action: 'Send a direct message', description: 'Send a direct message, or an action (mark read, react, typing...), from the Instagram, WhatsApp or Bluesky account of a profile. Actions spend no daily DM quota.' },
+					{ name: 'Send', value: 'sendDm', action: 'Send a direct message', description: 'Send a direct message, or an action (mark read, react, typing...), from the Instagram, Facebook Page (Messenger), WhatsApp or Bluesky account of a profile. Actions spend no daily DM quota.' },
 					{ name: 'Set Instagram Ice Breakers or Menu', value: 'setInstagramMessagingProfile', action: 'Set instagram ice breakers or menu', description: 'Replace the ice breakers and/or the persistent menu of the Instagram inbox. Tapping an ice breaker sends a dm_received webhook with its payload.' },
 					{ name: 'Update WhatsApp Business Profile', value: 'updateWhatsappProfile', action: 'Update the whatsapp business profile', description: 'Change the business profile of the connected WhatsApp number: about, address, description, email, websites, category and profile photo' },
-					{ name: 'Upload WhatsApp Media', value: 'uploadDmMedia', action: 'Upload whatsapp media', description: 'Upload a file (binary data) to WhatsApp and get a media_id to send as an attachment with the Send operation. Image 5 MB (JPEG/PNG), video 16 MB (MP4/3GPP), audio 16 MB, document 100 MB, sticker 500 KB (WebP).' },
+					{ name: 'Upload WhatsApp or Messenger Media', value: 'uploadDmMedia', action: 'Upload whatsapp or messenger media', description: 'Upload a file (binary data) to WhatsApp (returns a media_id) or to the Facebook Page for Messenger (returns an attachment_id, up to 25 MB) to send as an attachment with the Send operation. WhatsApp: image 5 MB (JPEG/PNG), video 16 MB (MP4/3GPP), audio 16 MB, document 100 MB, sticker 500 KB (WebP).' },
 				],
 				default: 'sendDm',
 				displayOptions: { show: { resource: ['dms'] } },
@@ -3458,11 +3487,12 @@ export class UploadPost implements INodeType {
 				type: 'options',
 				options: [
 					{ name: 'Bluesky', value: 'bluesky' },
+					{ name: 'Facebook Messenger', value: 'facebook' },
 					{ name: 'Instagram', value: 'instagram' },
 					{ name: 'WhatsApp', value: 'whatsapp' },
 				],
 				default: 'instagram',
-				description: 'Network of the account. WhatsApp: the WhatsApp Business number connected to the profile (messages only, WhatsApp does not publish posts); free text only within 24 hours of the person\'s last message, after that only an approved template (Meta bills conversations to your WhatsApp Business account). Instagram needs the person to have written to the account in the last 24 hours. Bluesky needs an app password created with "Allow access to your direct messages" (otherwise 403 bluesky_dm_scope_missing: create a new app password and reconnect Bluesky).',
+				description: 'Network of the account. Facebook Messenger: the Facebook Page connected to the profile; only within 24 hours of the person\'s last message (400 dm_window_blocked after that). Facebook accounts connected before Messenger was available must reconnect Facebook once (403 messenger_reconnect_required, with reconnect_url). WhatsApp: the WhatsApp Business number connected to the profile (messages only, WhatsApp does not publish posts); free text only within 24 hours of the person\'s last message, after that only an approved template (Meta bills conversations to your WhatsApp Business account). Instagram needs the person to have written to the account in the last 24 hours. Bluesky needs an app password created with "Allow access to your direct messages" (otherwise 403 bluesky_dm_scope_missing: create a new app password and reconnect Bluesky).',
 				displayOptions: { show: { resource: ['dms'], operation: ['sendDm', 'listDmConversations'] } },
 			},
 			{
@@ -3470,7 +3500,7 @@ export class UploadPost implements INodeType {
 				name: 'dmRecipientId',
 				type: 'string',
 				default: '',
-				description: 'WhatsApp: the phone number in international format (+34600111222). Instagram: the Instagram-scoped ID of the person (from List Conversations or the dm_received webhook). Bluesky: handle (alice.bsky.social), DID (did:plc:...) or profile link; leave empty when Conversation ID is set.',
+				description: 'WhatsApp: the phone number in international format (+34600111222). Facebook Messenger: the PSID of the person (the sender ID in the dm_received webhook). Instagram: the Instagram-scoped ID of the person (from List Conversations or the dm_received webhook). Bluesky: handle (alice.bsky.social), DID (did:plc:...) or profile link; leave empty when Conversation ID is set.',
 				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'] } },
 			},
 			{
@@ -3486,7 +3516,7 @@ export class UploadPost implements INodeType {
 				name: 'dmMessage',
 				type: 'string',
 				default: '',
-				description: 'Text to send. Required unless you send a Sender Action or share a Bluesky post (WhatsApp: a template, attachments, a location, contacts or an action). WhatsApp: up to 4,096 characters; the body text of an interactive message (max 1,024); the caption of a single image, video or document. Bluesky: up to 1,000 characters (an emoji counts as one); links, #hashtags and up to 10 different @handle mentions become clickable.',
+				description: 'Text to send. Required unless you send a Sender Action or share a Bluesky post (WhatsApp: a template, attachments, a location, contacts or an action). WhatsApp: up to 4,096 characters; the body text of an interactive message (max 1,024); the caption of a single image, video or document. Facebook Messenger: up to 2,000 characters (640 with buttons). Bluesky: up to 1,000 characters (an emoji counts as one); links, #hashtags and up to 10 different @handle mentions become clickable.',
 				typeOptions: { rows: 3 },
 				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'] } },
 			},
@@ -3495,7 +3525,7 @@ export class UploadPost implements INodeType {
 				name: 'dmReplyTo',
 				type: 'string',
 				default: '',
-				description: 'ID of a message in the same conversation to reply to (WhatsApp: its wamid.…)',
+				description: 'ID of a message in the same conversation to reply to (WhatsApp: its wamid.…; Facebook Messenger: the message ID to quote)',
 				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'] } },
 			},
 			{
@@ -3513,6 +3543,20 @@ export class UploadPost implements INodeType {
 				default: '',
 				description: 'Instead of (or with) a message. React and Unreact need Message ID.',
 				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['instagram'] } },
+			},
+			{
+				displayName: 'Sender Action',
+				name: 'dmMessengerSenderAction',
+				type: 'options',
+				options: [
+					{ name: 'Mark Seen', value: 'mark_seen' },
+					{ name: 'None', value: '' },
+					{ name: 'Typing Off', value: 'typing_off' },
+					{ name: 'Typing On', value: 'typing_on' },
+				],
+				default: '',
+				description: 'Instead of (or with) a message: show or hide "typing…", or mark the conversation as seen',
+				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['facebook'] } },
 			},
 			{
 				displayName: 'Sender Action',
@@ -3589,18 +3633,79 @@ export class UploadPost implements INodeType {
 				typeOptions: { multipleValues: true, maxValue: 3 },
 				default: {},
 				placeholder: 'Add Button',
-				description: 'Up to 3 link buttons (Instagram)',
+				description: 'Up to 3 link buttons (Instagram). Facebook Messenger: link buttons or postback buttons (Payload instead of URL); they need a Message.',
 				options: [
 					{
 						name: 'button',
 						displayName: 'Button',
 						values: [
+							{ displayName: 'Payload', name: 'payload', type: 'string', default: '', description: 'Facebook Messenger only: postback payload sent back in dm_received when tapped (leave URL empty)' },
 							{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Button label (max 20 characters)' },
 							{ displayName: 'URL', name: 'url', type: 'string', default: '', description: 'Link (http or https) the button opens' },
 						],
 					},
 				],
-				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['instagram'] } },
+				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['instagram', 'facebook'] } },
+			},
+			{
+				displayName: 'Quick Replies',
+				name: 'dmMessengerQuickReplies',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true, maxValue: 13 },
+				default: {},
+				placeholder: 'Add Quick Reply',
+				description: 'Up to 13 quick reply chips shown under the message (Facebook Messenger)',
+				options: [
+					{
+						name: 'reply',
+						displayName: 'Quick Reply',
+						values: [
+							{ displayName: 'Payload', name: 'payload', type: 'string', default: '', description: 'Optional payload sent back in dm_received when tapped' },
+							{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Label of the chip' },
+						],
+					},
+				],
+				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['facebook'] } },
+			},
+			{
+				displayName: 'Attachments',
+				name: 'dmMessengerAttachments',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true, maxValue: 10 },
+				default: {},
+				placeholder: 'Add Attachment',
+				description: 'Files to send on Facebook Messenger, by public HTTPS URL or by the attachment_id of Upload WhatsApp or Messenger Media',
+				options: [
+					{
+						name: 'attachment',
+						displayName: 'Attachment',
+						values: [
+							{ displayName: 'Attachment ID', name: 'attachmentId', type: 'string', default: '', description: 'The attachment_id returned by Upload WhatsApp or Messenger Media (Platform: Facebook Messenger)' },
+							{
+								displayName: 'Type',
+								name: 'type',
+								type: 'options',
+								options: [
+									{ name: 'Audio', value: 'audio' },
+									{ name: 'File', value: 'file' },
+									{ name: 'Image', value: 'image' },
+									{ name: 'Video', value: 'video' },
+								],
+								default: 'image',
+							},
+							{ displayName: 'URL', name: 'url', type: 'string', default: '', description: 'Public HTTPS link to the file. Leave empty when Attachment ID is set.' },
+						],
+					},
+				],
+				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['facebook'] } },
+			},
+			{
+				displayName: 'Page ID',
+				name: 'dmPageId',
+				type: 'string',
+				default: '',
+				description: 'Facebook Messenger: use this connected Facebook Page instead of the profile\'s Page',
+				displayOptions: { show: { resource: ['dms'], operation: ['sendDm', 'listDmConversations'], dmPlatform: ['facebook'] } },
 			},
 			{
 				displayName: 'Template Name',
@@ -3773,8 +3878,8 @@ export class UploadPost implements INodeType {
 				name: 'dmExtraFields',
 				type: 'json',
 				default: '',
-				description: 'Other DM fields, merged into the request body as is (they win over the fields above). Instagram: attachments (objects with a type and a link or an attachment_id; types image, video, audio, file, like_heart, media_share), quick_replies (up to 13) or generic_template (up to 10 elements). WhatsApp: any field of /dms/send, e.g. template, attachments, location, contacts, list, cta_url, buttons, header, footer, reaction, typing, flow (a WhatsApp Flow: flow_id or flow_name, cta), location_request (true: ask for the location), carousel (media cards) or call_button ({display_text}); with flow, location_request and carousel the message is the body.',
-				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['instagram', 'whatsapp'] } },
+				description: 'Other DM fields, merged into the request body as is (they win over the fields above). Instagram: attachments (objects with a type and a link or an attachment_id; types image, video, audio, file, like_heart, media_share), quick_replies (up to 13) or generic_template (up to 10 elements). WhatsApp: any field of /dms/send, e.g. template, attachments, location, contacts, list, cta_url, buttons, header, footer, reaction, typing, flow (a WhatsApp Flow: flow_id or flow_name, cta), location_request (true: ask for the location), carousel (media cards) or call_button ({display_text}); with flow, location_request and carousel the message is the body. Facebook Messenger: any field of /dms/send.',
+				displayOptions: { show: { resource: ['dms'], operation: ['sendDm'], dmPlatform: ['instagram', 'whatsapp', 'facebook'] } },
 			},
 			{
 				displayName: 'Page Size',
@@ -3816,7 +3921,7 @@ export class UploadPost implements INodeType {
 				name: 'dmParticipantId',
 				type: 'string',
 				default: '',
-				description: 'Only your conversation with this person. WhatsApp: phone number in international format. Instagram: Instagram-scoped ID. Bluesky: handle or DID (reading never creates the conversation).',
+				description: 'Only your conversation with this person. WhatsApp: phone number in international format. Facebook Messenger: PSID. Instagram: Instagram-scoped ID. Bluesky: handle or DID (reading never creates the conversation).',
 				displayOptions: { show: { resource: ['dms'], operation: ['listDmConversations'] } },
 			},
 			{
@@ -3870,6 +3975,26 @@ export class UploadPost implements INodeType {
 				displayOptions: { show: { resource: ['dms'], operation: ['uploadDmMedia'] } },
 			},
 			{
+				displayName: 'Platform',
+				name: 'dmMediaPlatform',
+				type: 'options',
+				options: [
+					{ name: 'Facebook Messenger', value: 'facebook' },
+					{ name: 'WhatsApp', value: 'whatsapp' },
+				],
+				default: 'whatsapp',
+				description: 'WhatsApp returns a media_id; Facebook Messenger stores a reusable attachment of the Page (up to 25 MB) and returns an attachment_id',
+				displayOptions: { show: { resource: ['dms'], operation: ['uploadDmMedia'] } },
+			},
+			{
+				displayName: 'Page ID',
+				name: 'dmMediaPageId',
+				type: 'string',
+				default: '',
+				description: 'Facebook Messenger: upload to this connected Facebook Page instead of the profile\'s Page',
+				displayOptions: { show: { resource: ['dms'], operation: ['uploadDmMedia'], dmMediaPlatform: ['facebook'] } },
+			},
+			{
 				displayName: 'Media Type',
 				name: 'dmMediaType',
 				type: 'options',
@@ -3877,12 +4002,13 @@ export class UploadPost implements INodeType {
 					{ name: 'Audio', value: 'audio' },
 					{ name: 'Automatic (From the File)', value: '' },
 					{ name: 'Document', value: 'document' },
+					{ name: 'File (Messenger)', value: 'file' },
 					{ name: 'Image', value: 'image' },
 					{ name: 'Sticker', value: 'sticker' },
 					{ name: 'Video', value: 'video' },
 				],
 				default: '',
-				description: 'How WhatsApp should treat the file. Automatic picks it from the MIME type; use Document to send an image or video as a file.',
+				description: 'How WhatsApp should treat the file. Automatic picks it from the MIME type; use Document to send an image or video as a file. Facebook Messenger: image, video, audio or file.',
 				displayOptions: { show: { resource: ['dms'], operation: ['uploadDmMedia'] } },
 			},
 			{
