@@ -25,7 +25,7 @@ const run = async (params) => {
 			getBinaryDataBuffer: async () => Buffer.from(''),
 		},
 	};
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return calls[0];
 };

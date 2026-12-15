@@ -77,6 +77,12 @@ The package has two nodes: **Upload Post** (actions) and **Upload Post Trigger**
 
 To see what the subscription is doing: `GET /api/uploadposts/webhooks/subscriptions` (status, `disabled_reason`, health) and `GET /api/uploadposts/webhooks/deliveries?subscription_id=<id>` (its delivery log). `POST /api/uploadposts/webhooks/subscriptions/{id}/test` sends a sample of one of its events to the workflow.
 
+## Node versions
+
+Version 2 of both nodes (0.17.0) is the default for new nodes. Required fields are at the top; optional ones are in collections: **Additional Fields** for the general ones of each operation, **<Network> Fields** (TikTok Fields, YouTube Fields...) for the fields of one network, shown when it is selected, and **Options** on the trigger. The field names inside the collections are the same as before, so expressions and AI tool parameters keep their names.
+
+Workflows saved with an earlier release keep their nodes on version 1, which has every optional field at the top level as before and sends the same requests. To move a node to version 2, add it again.
+
 ## Operations
 
 The node provides the following operations grouped for clarity:
@@ -541,6 +547,9 @@ If you want to contribute to this node or run it locally for development:
 2.  Install dependencies: `npm i`
 3.  Build the node: `npm run build`
 4.  Link the package to your n8n instance for testing. Refer to [Run your node locally](https://docs.n8n.io/integrations/creating-nodes/test/run-node-locally/).
+5.  Tests: `npm test`. Before publishing, run n8n's review scan on the source: `npx @n8n/scan-community-package .` must show no errors and no warnings.
+
+New parameters go in version 2 (`nodes/UploadPost/UploadPost.node.ts`): a required field at the top level (`required: true`), an optional one inside a collection. A new collection that holds fields read by name must be listed in `V2_FIELD_COLLECTIONS`. The version 1 descriptions in `v1/` are frozen.
 
 ## License
 

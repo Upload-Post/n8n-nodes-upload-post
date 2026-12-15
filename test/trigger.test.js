@@ -63,7 +63,7 @@ const hookContext = ({ params = {}, routes = {}, staticData = {}, workflowName =
 	return ctx;
 };
 
-const node = new UploadPostTrigger();
+const node = new UploadPostTrigger().getNodeType(1);
 const hooks = node.webhookMethods.default;
 
 // ---------------------------------------------------------------- checkExists

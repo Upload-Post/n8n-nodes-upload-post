@@ -29,7 +29,7 @@ const run = async (params) => {
 			},
 		},
 	};
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return calls[0];
 };
@@ -500,7 +500,7 @@ test('a post that went to approval (202 pending_approval) is returned without po
 			},
 		},
 	};
-	const [[item]] = await new UploadPost().execute.call(ctx);
+	const [[item]] = await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1, 'no status polling for a post waiting for approval');
 	assert.deepEqual(item.json, pending);
 });

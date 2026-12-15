@@ -26,7 +26,7 @@ const run = async (params) => {
 			},
 		},
 	};
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return calls[0];
 };
@@ -36,7 +36,7 @@ const ads = (operation, extra = {}) => run({ resource: 'tiktokAds', operation, .
 const POST = { tiktokAdsIdentityId: '5f39abca-0000-4000-8000-000000000001', tiktokAdsPostId: '7311111111111111111' };
 
 test('the resource and its operations are offered', () => {
-	const props = new UploadPost().description.properties;
+	const props = new UploadPost().getNodeType(1).description.properties;
 	const resource = props.find((p) => p.name === 'resource');
 	assert.ok(resource.options.some((o) => o.value === 'tiktokAds'));
 	const ops = props.find((p) => p.name === 'operation' && p.displayOptions.show.resource.includes('tiktokAds'));

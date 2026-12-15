@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.0
+
+- **Node version 2** (Upload Post and Upload Post Trigger), the default for nodes you add from now on. It follows n8n's layout for community nodes: required fields at the top, optional ones in collections you open with **Add Field**.
+  - Each network's own fields (title, description, privacy, first comment, cover...) are under **TikTok Fields**, **Instagram Fields**, **YouTube Fields** and so on, shown when that network is selected. The general optional fields of every operation (Description, Scheduled Date, Timezone, Add to Queue, First Comment, Upload Asynchronously, Idempotency Key, filters, page size...) are under **Additional Fields**.
+  - On top, marked required: **Title / Main Content** for Upload Text and Upload Document (under Additional Fields for photos and videos, where most networks do not need it), Recipient ID for Send DM (except Bluesky, which also takes a Conversation ID), Job ID of Cancel/Edit Scheduled, QR Code ID of Delete WhatsApp QR Code, and the choices other fields depend on (Comment and DM Platform, Facebook and Instagram media type, Google Business Topic Type, Wait for Completion, Interactive Message, whose "None" is now a value of its own).
+  - JSON fields (WhatsApp template components, contacts and list, Instagram ice breakers and persistent menu, extra fields...) are under Additional Fields as well. **List (JSON)** is a required field at the top when Interactive Message is List.
+  - Upload Post Trigger: **Profile** and **Verify Signature** are under **Options** (Verify Signature still on unless you turn it off).
+- **Version 1 is unchanged**: workflows saved before 0.17.0 keep their nodes on version 1, with the same fields and the same requests. Nothing to migrate; a node only moves to version 2 if you add it again.
+- Same requests on both versions: a test checks, with n8n's own parameter resolution, that version 2 gives every field the value version 1 gives it in about 29,000 combinations of operation, network and choice.
+
 ## 0.16.0
 
 - **Direct Message → Facebook Messenger**: Send and List Conversations offer Platform **Facebook Messenger** (`platform: facebook`). Messages go from the Facebook Page connected to the profile (**Page ID** for another connected Page) to the person's PSID (the sender ID in `dm_received`), within 24 hours of their last message (`400 dm_window_blocked` after that). Send takes Message (up to 2,000 characters), **Buttons** (link or postback **Payload**, up to 3), **Quick Replies** (up to 13), **Attachments** (image, video, audio, file by HTTPS URL or `attachment_id`), Reply To, sender actions Typing On / Typing Off / Mark Seen and Extra Fields (JSON).

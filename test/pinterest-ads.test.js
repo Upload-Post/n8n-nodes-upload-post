@@ -27,7 +27,7 @@ const run = async (params) => {
 			},
 		},
 	};
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return calls[0];
 };
@@ -38,7 +38,7 @@ const ACCOUNT = { pinterestAdsAccountId: '549755885175' };
 const header = (req) => req.headers?.['X-Ads-Account-Id'];
 
 test('the resource and its operations are offered', () => {
-	const props = new UploadPost().description.properties;
+	const props = new UploadPost().getNodeType(1).description.properties;
 	const resource = props.find((p) => p.name === 'resource');
 	assert.ok(resource.options.some((o) => o.value === 'pinterestAds'));
 	const ops = props.find((p) => p.name === 'operation' && p.displayOptions.show.resource.includes('pinterestAds'));

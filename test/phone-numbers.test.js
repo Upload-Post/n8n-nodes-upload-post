@@ -30,7 +30,7 @@ const run = async (params, { response = { success: true }, binary } = {}) => {
 			},
 		},
 	};
-	const [items] = await new UploadPost().execute.call(ctx);
+	const [items] = await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return { req: calls[0], out: items[0].json };
 };
@@ -109,7 +109,7 @@ test('purchase refuses without terms, with a short intent id, and a business wit
 });
 
 test('the default purchase intent id is unique per execution and item', () => {
-	const prop = new UploadPost().description.properties.find((p) => p.name === 'phonePurchaseIntentId');
+	const prop = new UploadPost().getNodeType(1).description.properties.find((p) => p.name === 'phonePurchaseIntentId');
 	assert.match(prop.default, /\$execution\.id/);
 	assert.match(prop.default, /\$itemIndex/);
 });
@@ -223,7 +223,7 @@ test('WhatsApp verification and port-out', async () => {
 });
 
 test('the resource is offered with its 23 operations', async () => {
-	const props = new UploadPost().description.properties;
+	const props = new UploadPost().getNodeType(1).description.properties;
 	assert.ok(props.find((p) => p.name === 'resource').options.some((o) => o.value === 'phoneNumbers'));
 	const ops = props.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('phoneNumbers')).options;
 	assert.equal(ops.length, 23);

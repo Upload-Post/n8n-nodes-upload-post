@@ -27,7 +27,7 @@ const run = async (params, { runIndex = 0, items = [{ json: {} }], buffers = {},
 		},
 	};
 	if (proxy) ctx.getWorkflowDataProxy = () => ({ $thisRunIndex: runIndex });
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return calls[0].headers['Idempotency-Key'];
 };

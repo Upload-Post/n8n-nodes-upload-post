@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const { UploadPost } = require(path.join(__dirname, '..', 'dist/nodes/UploadPost/UploadPost.node.js'));
-const description = new UploadPost().description;
+const description = new UploadPost().getNodeType(1).description;
 
 const API = 'https://api.upload-post.com/api';
 
@@ -30,7 +30,7 @@ const run = async (params, { binary } = {}) => {
 			},
 		},
 	};
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return calls[0];
 };

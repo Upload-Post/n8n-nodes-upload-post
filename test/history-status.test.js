@@ -29,7 +29,7 @@ const history = async (extra) => {
 		calls.push(options);
 		return { success: true };
 	});
-	await new UploadPost().execute.call(ctx);
+	await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0].url, `${API}/uploadposts/history`);
 	return calls[0].qs;
@@ -57,7 +57,7 @@ test('history page below 1 is sent as 1', async () => {
 });
 
 test('the history limit is a list of the valid values', () => {
-	const prop = new UploadPost().description.properties.find((p) => p.name === 'historyLimit');
+	const prop = new UploadPost().getNodeType(1).description.properties.find((p) => p.name === 'historyLimit');
 	assert.equal(prop.type, 'options');
 	assert.deepEqual(prop.options.map((o) => o.value), [10, 20, 50, 100]);
 	assert.equal(prop.default, 20);
@@ -94,7 +94,7 @@ const pollUpload = async (statusAnswers, { pollInterval = 1, pollTimeout = 120 }
 	mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
 	try {
 		let settled = false;
-		const result = new UploadPost().execute.call(ctx).then(
+		const result = new UploadPost().getNodeType(1).execute.call(ctx).then(
 			(value) => { settled = true; return { value }; },
 			(error) => { settled = true; return { error }; },
 		);

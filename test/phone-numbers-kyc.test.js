@@ -36,7 +36,7 @@ const run = async (params, { response = { success: true }, statusCode = 200, bin
 			},
 		},
 	};
-	const [items] = await new UploadPost().execute.call(ctx);
+	const [items] = await new UploadPost().getNodeType(1).execute.call(ctx);
 	assert.equal(calls.length, 1);
 	return { req: calls[0], out: items[0].json };
 };
@@ -266,7 +266,7 @@ test('list and revoke KYC links', async () => {
 });
 
 test('the hosted page endpoints are not operations', () => {
-	const props = new UploadPost().description.properties;
+	const props = new UploadPost().getNodeType(1).description.properties;
 	const ops = props.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('phoneNumbers')).options;
 	for (const value of [
 		'getPhoneNumberKycRemediation',
@@ -299,7 +299,7 @@ test('a pending_regulatory purchase says a declined review keeps the payment', a
 });
 
 test('no public text says a declined review is refunded at once', () => {
-	const trigger = new UploadPostTrigger().description.properties.find((p) => p.name === 'events').options;
+	const trigger = new UploadPostTrigger().getNodeType(1).description.properties.find((p) => p.name === 'events').options;
 	const declined = trigger.find((o) => o.value === 'phone_number_declined').description;
 	assert.match(declined, /payment is kept/);
 	assert.doesNotMatch(declined, /charge was refunded/);
@@ -312,7 +312,7 @@ test('no public text says a declined review is refunded at once', () => {
 // ---------------------------------------------------------------- trigger events
 
 test('the trigger offers the two new phone review events, gated like the others', () => {
-	const options = new UploadPostTrigger().description.properties.find((p) => p.name === 'events').options;
+	const options = new UploadPostTrigger().getNodeType(1).description.properties.find((p) => p.name === 'events').options;
 	for (const value of ['phone_number_kyc_comment', 'phone_number_kyc_resubmitted']) {
 		const option = options.find((o) => o.value === value);
 		assert.ok(option, value);
@@ -357,10 +357,10 @@ test('an individual end user needs the immediate start consent, a business does 
 		})).req;
 		assert.equal(business.body.immediate_start_consent, undefined, operation);
 	}
-	const prop = new UploadPost().description.properties.find((p) => p.name === 'phoneImmediateStartConsent');
+	const prop = new UploadPost().getNodeType(1).description.properties.find((p) => p.name === 'phoneImmediateStartConsent');
 	assert.deepEqual(prop.displayOptions.show.phoneEndUserType, ['individual']);
 	assert.match(prop.description, /I ask Upload-Post to start providing this number now/);
-	const terms = new UploadPost().description.properties.find((p) => p.name === 'phoneTermsVersion');
+	const terms = new UploadPost().getNodeType(1).description.properties.find((p) => p.name === 'phoneTermsVersion');
 	assert.equal(terms.placeholder, '2026-11-28');
 });
 

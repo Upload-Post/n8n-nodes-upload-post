@@ -4,10 +4,13 @@ import {
 	ILoadOptionsFunctions,
 	INodePropertyOptions,
 	INodeType,
+	INodeTypeBaseDescription,
 	INodeTypeDescription,
+	IVersionedNodeType,
 	IWebhookFunctions,
 	IWebhookResponseData,
 	NodeConnectionType,
+	VersionedNodeType,
 } from 'n8n-workflow';
 
 import {
@@ -25,6 +28,7 @@ import {
 	throwApiError,
 	timestampIsFresh,
 } from './GenericFunctions';
+import { uploadPostTriggerV1Properties } from './v1/UploadPostTriggerV1Properties';
 
 // Static data kept per node (n8n stores it with the workflow):
 //   subscriptionId          id of the Upload-Post subscription this node created
@@ -36,18 +40,29 @@ type TriggerStaticData = IDataObject & {
 	webhookSecretFetchedAt?: number;
 };
 
+// Version 2 keeps the profile filter and the signature switch under Options;
+// version 1 had them at the top level.
+const optionParameter = (
+	ctx: IHookFunctions | IWebhookFunctions,
+	name: 'profileUsername' | 'verifySignature',
+	fallback: string | boolean,
+): unknown =>
+	(ctx.getNode().typeVersion ?? 1) >= 2
+		? ctx.getNodeParameter(`options.${name}`, fallback)
+		: ctx.getNodeParameter(name, fallback);
+
 const reject = (ctx: IWebhookFunctions, status: number, message: string): IWebhookResponseData => {
 	ctx.getResponseObject().status(status).json({ success: false, message }).end();
 	return { noWebhookResponse: true };
 };
 
-export class UploadPostTrigger implements INodeType {
+class UploadPostTriggerV2 implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Upload Post Trigger',
 		name: 'uploadPostTrigger',
 		icon: { light: 'file:uploadpost.svg', dark: 'file:uploadpost.svg' },
 		group: ['trigger'],
-		version: 1,
+		version: 2,
 		subtitle: '={{$parameter["events"].join(", ")}}',
 		description: 'Starts the workflow when Upload-Post sends a webhook event',
 		defaults: {
@@ -259,23 +274,32 @@ export class UploadPostTrigger implements INodeType {
 				],
 			},
 			{
-				displayName: 'Profile Name or ID',
-				name: 'profileUsername',
-				type: 'options',
-				typeOptions: {
-					loadOptionsMethod: 'getProfiles',
-				},
-				default: '',
-				description:
-					'Only events of this Upload-Post profile. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-			},
-			{
-				displayName: 'Verify Signature',
-				name: 'verifySignature',
-				type: 'boolean',
-				default: true,
-				description:
-					'Whether to reject deliveries whose X-Upload-Post-Signature does not match the account webhook secret, or whose timestamp is more than 5 minutes off',
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add option',
+				default: {},
+				options: [
+					{
+						displayName: 'Profile Name or ID',
+						name: 'profileUsername',
+						type: 'options',
+						typeOptions: {
+							loadOptionsMethod: 'getProfiles',
+						},
+						default: '',
+						description:
+							'Only events of this Upload-Post profile. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					},
+					{
+						displayName: 'Verify Signature',
+						name: 'verifySignature',
+						type: 'boolean',
+						default: true,
+						description:
+							'Whether to reject deliveries whose X-Upload-Post-Signature does not match the account webhook secret, or whose timestamp is more than 5 minutes off',
+					},
+				],
 			},
 		],
 	};
@@ -307,7 +331,7 @@ export class UploadPostTrigger implements INodeType {
 				const staticData = this.getWorkflowStaticData('node') as TriggerStaticData;
 				const url = this.getNodeWebhookUrl('default') as string;
 				const events = normalizeEvents(this.getNodeParameter('events', []));
-				const profile = normalizeProfile(this.getNodeParameter('profileUsername', ''));
+				const profile = normalizeProfile(optionParameter(this, 'profileUsername', ''));
 				const subscriptions = await listSubscriptions.call(this, url, 'active');
 				const match = subscriptions.find((s) => matchesSubscription(s, url, events, profile));
 				if (!match) return false;
@@ -321,7 +345,7 @@ export class UploadPostTrigger implements INodeType {
 				const staticData = this.getWorkflowStaticData('node') as TriggerStaticData;
 				const url = this.getNodeWebhookUrl('default') as string;
 				const events = normalizeEvents(this.getNodeParameter('events', []));
-				const profile = normalizeProfile(this.getNodeParameter('profileUsername', ''));
+				const profile = normalizeProfile(optionParameter(this, 'profileUsername', ''));
 				const body: IDataObject = { url, events, source: 'n8n' };
 				if (profile) body.profile_username = profile;
 				const workflowName = String(this.getWorkflow().name ?? '').trim();
@@ -414,7 +438,7 @@ export class UploadPostTrigger implements INodeType {
 		const event = headerValue(headers, 'x-upload-post-event');
 		const timestamp = headerValue(headers, 'x-upload-post-timestamp');
 
-		if (this.getNodeParameter('verifySignature', true) as boolean) {
+		if (optionParameter(this, 'verifySignature', true) as boolean) {
 			const signature = headerValue(headers, 'x-upload-post-signature');
 			if (!signature) return reject(this, 401, 'Missing X-Upload-Post-Signature');
 			if (!timestampIsFresh(timestamp, Date.now())) {
@@ -462,5 +486,32 @@ export class UploadPostTrigger implements INodeType {
 		return {
 			workflowData: [this.helpers.returnJsonArray({ ...body, uploadPostDelivery: delivery })],
 		};
+	}
+}
+
+/** Version 1: profile filter and signature switch at the top level, as in 0.16.0. */
+class UploadPostTriggerV1 extends UploadPostTriggerV2 {
+	constructor() {
+		super();
+		this.description = { ...this.description, version: 1, properties: uploadPostTriggerV1Properties };
+	}
+}
+
+export class UploadPostTrigger extends VersionedNodeType {
+	constructor() {
+		const latest = new UploadPostTriggerV2();
+		const baseDescription: INodeTypeBaseDescription = {
+			displayName: latest.description.displayName,
+			name: latest.description.name,
+			icon: latest.description.icon,
+			group: latest.description.group,
+			description: latest.description.description,
+			defaultVersion: 2,
+		};
+		const nodeVersions: IVersionedNodeType['nodeVersions'] = {
+			1: new UploadPostTriggerV1(),
+			2: latest,
+		};
+		super(nodeVersions, baseDescription);
 	}
 }
