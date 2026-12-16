@@ -109,7 +109,8 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
       if (/confirm: true/.test(desc)) flags.confirm = true;
       if (/spend_ops_disabled/.test(desc)) flags.money = true;
       if (["create", "copy"].includes(verb) && /DISABLE|paused/.test(desc)) flags.paused = true;
-      if (TEXT_DOWNLOAD.test([...respTypes].find((t) => t !== "application/json") ?? "")) flags.file = true;
+      if ([...respTypes].some((t) => BINARY.test(t))) flags.binary = true;
+      else if (TEXT_DOWNLOAD.test([...respTypes].find((t) => t !== "application/json") ?? "")) flags.file = true;
       const kind = method === "GET" || (method === "POST" && READ_VERBS.has(verb) && !flags.confirm && !flags.money) ? "read" : "write";
       const ow = words(op.operationId).filter((w, i) => !(i > 0 && (w === "tiktok" || w === "ads")));
       routes.push({ value: ow[0] + ow.slice(1).map((w) => w[0].toUpperCase() + w.slice(1)).join(""), title: ow.map(titleWord).join(" "), name, kind, area, method, path: path.slice(PREFIX.length), summary: op.summary ?? "", endpoint, required, params, flags, doc });

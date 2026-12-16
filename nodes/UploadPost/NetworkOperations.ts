@@ -20,6 +20,8 @@ export type NetworkRequest = {
 	waitForCompletion: boolean;
 	// API error codes returned as the item (with http_status) instead of failing the node.
 	answerErrors?: string[];
+	// The answer may be a file: it goes to this binary property (a JSON answer stays the item).
+	binaryOutput?: { propertyName: string; fileName: string; json?: IDataObject };
 };
 
 export const NETWORK_RESOURCES = ['queue', 'telegram', 'bluesky', 'googleBusiness'];

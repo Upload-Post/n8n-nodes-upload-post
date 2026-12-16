@@ -143,3 +143,40 @@ test('what cannot be undone and money operations need Confirm', async () => {
 	assert.deepEqual(req.qs, { advertiser_id: '7300' }, 'the ad account of the connection');
 	assert.deepEqual(req.body, { ...funds, confirm: true }, "TikTok's target ad account stays in the body");
 });
+
+test('an answer that may be a file: JSON stays the item, a file becomes binary data', async () => {
+	const execute = async (response) => {
+		const calls = [];
+		const ctx = {
+			getInputData: () => [{ json: {} }],
+			getNodeParameter: (name, _itemIndex, fallback) => {
+				const params = { resource: 'tiktokAdsAccount', operation: 'getBusinessCenterInvoiceTask', tiktokAdsAreaBcId: 'b1', tiktokAdsAreaTaskId: 't1' };
+				if (Object.prototype.hasOwnProperty.call(params, name)) return params[name];
+				if (fallback !== undefined) return fallback;
+				throw new Error(`missing parameter ${name}`);
+			},
+			getNode: () => ({ id: 'node-1', name: 'Upload Post', type: 'uploadPost', typeVersion: 2 }),
+			getExecutionId: () => 'exec-1',
+			helpers: {
+				httpRequestWithAuthentication: async (_credential, options) => {
+					calls.push(options);
+					return response;
+				},
+				prepareBinaryData: async (buffer, fileName, mimeType) => ({ data: buffer.toString('base64'), fileName, mimeType }),
+			},
+		};
+		const [[item]] = await new UploadPost().getNodeType(2).execute.call(ctx);
+		return { req: calls[0], item };
+	};
+	const running = await execute({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: Buffer.from('{"success":true,"data":{"status":"PROCESSING"}}') });
+	assert.equal(running.req.url, `${API}/business-centers/b1/invoice-tasks/t1`);
+	assert.equal(running.req.encoding, 'arraybuffer');
+	assert.deepEqual(running.item.json, { success: true, data: { status: 'PROCESSING' } });
+	assert.equal(running.item.binary, undefined);
+
+	const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+	const done = await execute({ statusCode: 200, headers: { 'content-type': xlsx }, body: Buffer.from('PK\u0003\u0004') });
+	assert.equal(done.item.binary.data.mimeType, xlsx);
+	assert.equal(Buffer.from(done.item.binary.data.data, 'base64').toString('latin1'), 'PK\u0003\u0004');
+	assert.equal(done.item.json.mime_type, xlsx);
+});

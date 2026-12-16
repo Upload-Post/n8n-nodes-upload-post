@@ -100,6 +100,7 @@ const describe = (r: TiktokAdsAreaRoute): string => {
 	else if (risk === 'irreversible') parts.push('Cannot be undone: needs Confirm.');
 	else if (r.f?.includes('confirm')) parts.push('Some changes need Confirm (see TikTok reference).');
 	if (r.f?.includes('file')) parts.push('Answers a CSV file.');
+	if (r.f?.includes('binary')) parts.push('Answers JSON, or the file itself as binary data (property data).');
 	if (r.d) parts.push(`TikTok reference: https://business-api.tiktok.com/portal/docs?id=${r.d}`);
 	return parts.join(' ') || r.s;
 };
@@ -227,6 +228,8 @@ export const buildTiktokAdsAreaRequest = (
 			if (v === undefined || v === null || v === '') continue;
 			qs[k] = typeof v === 'object' ? JSON.stringify(v) : v;
 		}
+		// JSON (a task's status, a download link) or the file itself.
+		if (route.f?.includes('binary')) return { ...base, qs, binaryOutput: { propertyName: 'data', fileName: operation } };
 		return { ...base, qs };
 	}
 	if (isWrite(route)) {

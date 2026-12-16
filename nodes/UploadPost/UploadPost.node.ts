@@ -207,6 +207,12 @@ const binaryResponseItem = async (
 		});
 	}
 	const mimeType = String(headers?.['content-type'] ?? 'application/octet-stream').split(';')[0].trim() || 'application/octet-stream';
+	if (mimeType === 'application/json' || mimeType.endsWith('+json')) {
+		// Not a file this time (a task still running, a download link): the JSON is the item.
+		const text = body === undefined || body === null ? '' : String(body);
+		const parsed = parseJsonIfNeeded(text);
+		return { json: (parsed && typeof parsed === 'object' ? parsed : { data: parsed }) as IDataObject, pairedItem: { item: itemIndex } };
+	}
 	const extension = MIME_EXTENSIONS[mimeType] ?? (mimeType.split('/')[1] || 'bin').replace(/[^A-Za-z0-9]/g, '');
 	const fileName = `${output.fileName}.${extension}`;
 	const binary = await node.helpers.prepareBinaryData(body as BinaryBuffer, fileName, mimeType);

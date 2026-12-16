@@ -18,7 +18,7 @@ export const tiktokAdsEngagementRoutes: Record<string, TiktokAdsAreaRoute> = {
 	deleteTestLead: { n: "Delete Test Lead", m: "POST", p: "/leads/test/delete", s: "Delete a TikTok test lead", e: "/page/lead/mock/delete/", req: ["lead_id"], f: "confirm", d: "1739049313198081" },
 	downloadAdCommentExport: { n: "Download Ad Comment Export", m: "GET", p: "/comments/exports/{task_id}/download", s: "Download exported TikTok ad comments", e: "/comment/task/download/", req: ["task_id"], f: "file", d: "1738088341958658" },
 	downloadBlockedWordExport: { n: "Download Blocked Word Export", m: "GET", p: "/blocked-words/exports/{task_id}/download", s: "Download exported TikTok blocked words", e: "/blockedword/task/download/", req: ["task_id"], f: "file", d: "1739029325203457" },
-	downloadLeads: { n: "Download Leads", m: "GET", p: "/leads/tasks/{task_id}/download", s: "Download TikTok leads", e: "/page/lead/task/download/", req: ["task_id"], f: "file", d: "1739053563877378" },
+	downloadLeads: { n: "Download Leads", m: "GET", p: "/leads/tasks/{task_id}/download", s: "Download TikTok leads", e: "/page/lead/task/download/", req: ["task_id"], f: "binary", d: "1739053563877378" },
 	getAdCommentExport: { n: "Get Ad Comment Export", m: "GET", p: "/comments/exports/{task_id}", s: "Status of a TikTok comment export", e: "/comment/task/check/", req: ["task_id"], d: "1738088242659330" },
 	getBlockedWordExport: { n: "Get Blocked Word Export", m: "GET", p: "/blocked-words/exports/{task_id}", s: "Status of a TikTok blocked word export", e: "/blockedword/task/check/", req: ["task_id"], d: "1739029311687681" },
 	getLead: { n: "Get Lead", m: "GET", p: "/leads", s: "Get a TikTok Instant Form or direct message lead", e: "/lead/get/", req: ["lead_source"], d: "1832112833212434" },
