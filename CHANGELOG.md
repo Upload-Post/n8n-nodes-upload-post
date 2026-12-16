@@ -4,6 +4,7 @@
 
 - **TikTok Ad › Call API**: any operation of TikTok's Marketing API v1.3 by Method and Endpoint, with TikTok's own Query (JSON) and Body (JSON); **List API Operations** (Area, Search) lists them. Created objects are paused; deletes and money operations need **Confirm**.
 - **TikTok Ad › Get Capabilities**: what the ad account authorized per area and which areas need it reconnected.
+- **TikTok Ad area resources**: Account and Billing, Audiences and Targeting, Business Center, Campaign Extras, Catalog, Commerce, Creative Library, Engagement, Measurement, Reporting and Smart+, one operation per route (365), generated from the API's OpenAPI by `scripts/gen-tiktok-ads-areas.mjs`. Created objects are paused; deletes, irreversible changes and money operations need **Confirm**.
 
 ## 0.17.0
 

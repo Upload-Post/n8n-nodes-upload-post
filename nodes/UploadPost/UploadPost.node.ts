@@ -34,6 +34,7 @@ import {
 } from './YouTubeOperations';
 import { buildPhoneNumberRequest, phoneNumberProperties, withPhoneNumberNextStep } from './PhoneNumberOperations';
 import { buildTiktokAdsRequest, tiktokAdsProperties } from './TikTokAdsOperations';
+import { buildTiktokAdsAreaRequest, isTiktokAdsAreaResource, tiktokAdsAreaProperties } from './TikTokAdsAreas';
 import { buildPinterestAdsRequest, pinterestAdsProperties } from './PinterestAdsOperations';
 
 import {
@@ -2810,6 +2811,9 @@ const buildRequestConfig = async (ctx: ExecutionContext): Promise<RequestConfig>
 	if (resource === 'tiktokAds') {
 		return buildTiktokAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
+	if (isTiktokAdsAreaResource(resource)) {
+		return buildTiktokAdsAreaRequest(ctx.node, ctx.itemIndex, resource, ctx.operation);
+	}
 	if (resource === 'pinterestAds') {
 		return buildPinterestAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
@@ -3021,6 +3025,17 @@ class UploadPostV2 implements INodeType {
 					{ name: 'Status & History', value: 'monitoring' },
 					{ name: 'Telegram', value: 'telegram' },
 					{ name: 'TikTok Ad', value: 'tiktokAds' },
+					{ name: 'TikTok Ad: Account and Billing', value: 'tiktokAdsAccount' },
+					{ name: 'TikTok Ad: Audiences and Targeting', value: 'tiktokAdsAudiences' },
+					{ name: 'TikTok Ad: Business Center', value: 'tiktokAdsBusinessCenter' },
+					{ name: 'TikTok Ad: Campaign Extras (Copy, Split Test, R&F, Keywords)', value: 'tiktokAdsAdsExtras' },
+					{ name: 'TikTok Ad: Catalog (DPA)', value: 'tiktokAdsCatalogs' },
+					{ name: 'TikTok Ad: Commerce (GMV Max, Shop)', value: 'tiktokAdsCommerce' },
+					{ name: 'TikTok Ad: Creative Library', value: 'tiktokAdsCreative' },
+					{ name: 'TikTok Ad: Engagement (Leads, Comments, Rules)', value: 'tiktokAdsEngagement' },
+					{ name: 'TikTok Ad: Measurement (Pixels, Events)', value: 'tiktokAdsMeasurement' },
+					{ name: 'TikTok Ad: Reporting', value: 'tiktokAdsReporting' },
+					{ name: 'TikTok Ad: Smart+', value: 'tiktokAdsSmartPlus' },
 					{ name: 'Upload', value: 'uploads' },
 					{ name: 'User', value: 'users' },
 					{ name: 'YouTube', value: 'youtube' },
@@ -3031,6 +3046,7 @@ class UploadPostV2 implements INodeType {
 			...youtubeProperties,
 			...phoneNumberProperties,
 			...tiktokAdsProperties,
+			...tiktokAdsAreaProperties,
 			...pinterestAdsProperties,
 			{
 				displayName: 'Operation',

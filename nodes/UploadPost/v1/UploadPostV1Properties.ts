@@ -11,6 +11,7 @@ import { networkProperties, uploadExtraProperties } from '../NetworkOperations';
 import { youtubeProperties, youtubeUploadProperties } from '../YouTubeOperations';
 import { phoneNumberProperties } from '../PhoneNumberOperations';
 import { tiktokAdsProperties } from '../TikTokAdsOperations';
+import { tiktokAdsAreaProperties } from '../TikTokAdsAreas';
 import { pinterestAdsProperties } from '../PinterestAdsOperations';
 
 /**
@@ -40,6 +41,17 @@ export const uploadPostV1Properties: INodeProperties[] = [
 			{ name: 'Status & History', value: 'monitoring' },
 			{ name: 'Telegram', value: 'telegram' },
 			{ name: 'TikTok Ad', value: 'tiktokAds' },
+			{ name: 'TikTok Ad: Account and Billing', value: 'tiktokAdsAccount' },
+			{ name: 'TikTok Ad: Audiences and Targeting', value: 'tiktokAdsAudiences' },
+			{ name: 'TikTok Ad: Business Center', value: 'tiktokAdsBusinessCenter' },
+			{ name: 'TikTok Ad: Campaign Extras (Copy, Split Test, R&F, Keywords)', value: 'tiktokAdsAdsExtras' },
+			{ name: 'TikTok Ad: Catalog (DPA)', value: 'tiktokAdsCatalogs' },
+			{ name: 'TikTok Ad: Commerce (GMV Max, Shop)', value: 'tiktokAdsCommerce' },
+			{ name: 'TikTok Ad: Creative Library', value: 'tiktokAdsCreative' },
+			{ name: 'TikTok Ad: Engagement (Leads, Comments, Rules)', value: 'tiktokAdsEngagement' },
+			{ name: 'TikTok Ad: Measurement (Pixels, Events)', value: 'tiktokAdsMeasurement' },
+			{ name: 'TikTok Ad: Reporting', value: 'tiktokAdsReporting' },
+			{ name: 'TikTok Ad: Smart+', value: 'tiktokAdsSmartPlus' },
 			{ name: 'Upload', value: 'uploads' },
 			{ name: 'User', value: 'users' },
 			{ name: 'YouTube', value: 'youtube' },
@@ -50,6 +62,7 @@ export const uploadPostV1Properties: INodeProperties[] = [
 	...youtubeProperties,
 	...phoneNumberProperties,
 	...tiktokAdsProperties,
+	...tiktokAdsAreaProperties,
 	...pinterestAdsProperties,
 	{
 		displayName: 'Operation',
