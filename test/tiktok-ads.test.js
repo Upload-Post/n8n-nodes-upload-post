@@ -40,7 +40,7 @@ test('the resource and its operations are offered', () => {
 	const resource = props.find((p) => p.name === 'resource');
 	assert.ok(resource.options.some((o) => o.value === 'tiktokAds'));
 	const ops = props.find((p) => p.name === 'operation' && p.displayOptions.show.resource.includes('tiktokAds'));
-	assert.equal(ops.options.length, 34);
+	assert.equal(ops.options.length, 37);
 	assert.ok(!ops.options.some((o) => /authoriz/i.test(o.value)), 'no Spark authorization of the own post');
 });
 
@@ -162,4 +162,47 @@ test('customer file audience sends the identifiers as a list', async () => {
 	assert.deepEqual(req.body, {
 		name: 'Newsletter', identifier_type: 'email', identifiers: ['ana@example.com', 'luis@example.com'], retention_in_days: 30,
 	});
+});
+
+test('call API: any TikTok Marketing API operation with TikTok\'s own path and fields', async () => {
+	const get = await ads('callApi', {
+		tiktokAdsAdvertiserId: '7300',
+		tiktokAdsApiMethod: 'GET',
+		tiktokAdsApiEndpoint: '/open_api/v1.3/report/integrated/get/',
+		tiktokAdsApiQuery: '{"report_type": "BASIC", "dimensions": ["campaign_id"], "filtering": {"campaign_ids": ["1"]}, "page": 2}',
+	});
+	assert.equal(get.method, 'GET');
+	assert.equal(get.url, `${API}/api/report/integrated/get/`);
+	assert.deepEqual(get.qs, {
+		advertiser_id: '7300', report_type: 'BASIC', dimensions: '["campaign_id"]', filtering: '{"campaign_ids":["1"]}', page: 2,
+	});
+
+	const create = await ads('callApi', {
+		tiktokAdsProfile: 'my-profile',
+		tiktokAdsApiMethod: 'POST',
+		tiktokAdsApiEndpoint: 'campaign/create',
+		tiktokAdsApiBody: '{"campaign_name": "Winter", "objective_type": "TRAFFIC", "budget_mode": "BUDGET_MODE_INFINITE"}',
+		tiktokAdsIdempotencyKey: 'w-1',
+	});
+	assert.equal(create.method, 'POST');
+	assert.equal(create.url, `${API}/api/campaign/create/`);
+	assert.deepEqual(create.body, {
+		campaign_name: 'Winter', objective_type: 'TRAFFIC', budget_mode: 'BUDGET_MODE_INFINITE', profile_username: 'my-profile', idempotency_key: 'w-1',
+	}, 'TikTok\'s body as is: the API creates it paused');
+
+	const gone = await ads('callApi', {
+		tiktokAdsApiMethod: 'POST', tiktokAdsApiEndpoint: 'campaign/status/update',
+		tiktokAdsApiBody: '{"campaign_ids": ["1"], "operation_status": "DELETE"}', tiktokAdsApiConfirm: true,
+	});
+	assert.deepEqual(gone.body, { campaign_ids: ['1'], operation_status: 'DELETE', confirm: true });
+
+	await assert.rejects(ads('callApi', { tiktokAdsApiMethod: 'GET', tiktokAdsApiEndpoint: 'campaign/../oauth2' }), /TikTok path/);
+	await assert.rejects(ads('callApi', { tiktokAdsApiMethod: 'POST', tiktokAdsApiEndpoint: 'campaign/create', tiktokAdsApiBody: '[1]' }), /JSON object/);
+});
+
+test('list API operations and capabilities', async () => {
+	const list = await ads('listApiOperations', { tiktokAdsApiArea: 'reporting', tiktokAdsApiSearch: 'report' });
+	assert.deepEqual([list.method, list.url, list.qs], ['GET', `${API}/api`, { area: 'reporting', q: 'report' }]);
+	const caps = await ads('getCapabilities', { tiktokAdsAdvertiserId: '7300' });
+	assert.deepEqual([caps.method, caps.url, caps.qs], ['GET', `${API}/capabilities`, { advertiser_id: '7300' }]);
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **TikTok Ad › Call API**: any operation of TikTok's Marketing API v1.3 by Method and Endpoint, with TikTok's own Query (JSON) and Body (JSON); **List API Operations** (Area, Search) lists them. Created objects are paused; deletes and money operations need **Confirm**.
+- **TikTok Ad › Get Capabilities**: what the ad account authorized per area and which areas need it reconnected.
+
 ## 0.17.0
 
 - **Node version 2** (Upload Post and Upload Post Trigger), the default for nodes you add from now on. It follows n8n's layout for community nodes: required fields at the top, optional ones in collections you open with **Add Field**.

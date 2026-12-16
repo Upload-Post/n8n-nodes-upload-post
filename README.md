@@ -249,6 +249,8 @@ Run TikTok ads on your own TikTok ad account ([guide](https://docs.upload-post.c
 - **Pause**, **Resume** (can start spending right away) and **Delete** (needs Confirm Delete, cannot be undone) for campaigns, ad groups and ads.
 - **Get Report**: spend, impressions, clicks, CTR, CPC, CPM, reach, video views and follows by level, with a breakdown by day, age, gender, country or platform.
 - **List Countries** (per goal), **List Interests**, **List Audiences**, **Create Customer File Audience** (emails or phones, hashed with SHA-256 before they leave Upload-Post), **Create Lookalike Audience**, **Delete Audience**, **Upload Video** / **Upload Image** (by URL, for ads of a new video).
+- **Call API**: any other operation of TikTok's Marketing API v1.3 (reports, Smart+, audiences, pixels and events, catalogs, leads, comments, rules, Business Center...) by Method (GET or POST) and Endpoint (TikTok's path, e.g. `report/integrated/get`), with TikTok's own Query (JSON) and Body (JSON); Upload-Post fills in the ad account and returns TikTok's `data` as is. **List API Operations** lists them (filter by Area or Search) with their required parameters. Campaigns, ad groups and ads are created paused unless the body sets `operation_status` ENABLE. Deletes, changes that cannot be undone and operations that move or commit money need **Confirm**; money operations may be unavailable for the account (`403 tiktok_ads_spend_ops_disabled`).
+- **Get Capabilities**: what the ad account authorized per area; areas in `reconnect_required_for` need the ad account connected again (`403 tiktok_ads_permission_denied` until then).
 
 ### Pinterest Ad Actions
 

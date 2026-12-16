@@ -1,12 +1,15 @@
 import { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 
-import { bool, fail, NetworkContext, NetworkRequest, param, putFilled, requireStr, str } from './NetworkOperations';
+import { bool, fail, jsonObjectParam, NetworkContext, NetworkRequest, param, putFilled, requireStr, str } from './NetworkOperations';
 
 // TikTok Ads on the customer's own TikTok ad account (TikTok Marketing API):
 // promote a post of the TikTok account linked to the ad account in one call
 // (boost), campaigns, ad groups and ads, reports, targeting and audiences.
 // TikTok charges the spend to that ad account; Upload-Post never does.
 // Everything is created paused unless Status is Active.
+// Call API reaches any other operation of TikTok's Marketing API v1.3 through
+// Upload-Post's gateway (TikTok's own paths and fields; the API creates objects
+// paused and needs confirm for deletes and money operations).
 // Not offered: Upload-Post generating the Spark code of the profile's own post
 // (it needs a TikTok permission Upload-Post does not have).
 
@@ -29,12 +32,13 @@ const CREATE_OPS = ['boostPost', 'createCampaign', 'createAdgroup', 'createAd'];
 const TARGETING_OPS = ['boostPost', 'createAdgroup'];
 const POST_OPS = ['boostPost', 'createAd'];
 const LIST_OPS = ['listCampaigns', 'listAdgroups', 'listAds'];
-const NO_ACCOUNT_OPS = ['getConnectLink', 'listAccounts', 'disconnectAccount'];
+const NO_ACCOUNT_OPS = ['getConnectLink', 'listAccounts', 'disconnectAccount', 'listApiOperations'];
 const ALL_OPS = [
 	'getConnectLink', 'listAccounts', 'getAccount', 'disconnectAccount', 'listIdentities', 'listPosts', 'boostPost',
 	'listCampaigns', 'createCampaign', 'updateCampaign', 'listAdgroups', 'createAdgroup', 'updateAdgroup', 'listAds',
 	'createAd', 'updateAd', ...STATUS_OPS, 'getReport', 'listCountries', 'listInterests', 'listAudiences',
 	'createCustomerFileAudience', 'createLookalikeAudience', 'deleteAudience', 'uploadVideo', 'uploadImage',
+	'getCapabilities', 'listApiOperations', 'callApi',
 ];
 const ACCOUNT_OPS = ALL_OPS.filter((op) => !NO_ACCOUNT_OPS.includes(op));
 const GOALS = [
@@ -59,6 +63,7 @@ export const tiktokAdsProperties: INodeProperties[] = [
 		noDataExpression: true,
 		options: [
 			{ name: 'Boost Post', value: 'boostPost', action: 'Promote a tiktok post in one call', description: 'Campaign, ad group and Spark Ad for a post of the TikTok account linked to the ad account. Created paused.' },
+			{ name: 'Call API', value: 'callApi', action: 'Call any tiktok marketing api endpoint', description: 'Any other operation of TikTok\'s Marketing API v1.3 with TikTok\'s own path and fields: reports, Smart+, audiences, pixels and events, catalogs, leads, comments, rules, Business Center' },
 			{ name: 'Create Ad', value: 'createAd', action: 'Create a tiktok ad', description: 'An ad in an ad group that promotes a post of the linked TikTok account. Created paused.' },
 			{ name: 'Create Ad Group', value: 'createAdgroup', action: 'Create a tiktok ad group', description: 'Budget, schedule and targeting under a campaign. Created paused.' },
 			{ name: 'Create Campaign', value: 'createCampaign', action: 'Create a tiktok campaign', description: 'A campaign with a goal. Created paused.' },
@@ -70,11 +75,13 @@ export const tiktokAdsProperties: INodeProperties[] = [
 			{ name: 'Delete Campaign', value: 'deleteCampaign', action: 'Delete a tiktok campaign', description: 'Cannot be undone: needs Confirm Delete' },
 			{ name: 'Disconnect Account', value: 'disconnectAccount', action: 'Disconnect a tiktok ad account', description: 'Forget the ad account, or only unlink it from a profile. Its campaigns keep running in TikTok.' },
 			{ name: 'Get Account', value: 'getAccount', action: 'Get a tiktok ad account', description: 'Live name, currency, time zone, status, balance and country' },
+			{ name: 'Get Capabilities', value: 'getCapabilities', action: 'Get what the tiktok ad account authorized', description: 'Per area: granted or not, and which areas need the ad account connected again' },
 			{ name: 'Get Connect Link', value: 'getConnectLink', action: 'Get the link to connect a tiktok ad account', description: 'TikTok page where the ad account owner approves Upload-Post' },
 			{ name: 'Get Report', value: 'getReport', action: 'Get a tiktok ads report', description: 'Spend, impressions, clicks, CTR, CPC, CPM, reach, video views and follows' },
 			{ name: 'List Accounts', value: 'listAccounts', action: 'List connected tiktok ad accounts', description: 'Connected ad accounts with their linked profiles' },
 			{ name: 'List Ad Groups', value: 'listAdgroups', action: 'List tiktok ad groups', description: 'As TikTok has them, also those made in TikTok Ads Manager' },
 			{ name: 'List Ads', value: 'listAds', action: 'List tiktok ads', description: 'As TikTok has them, also those made in TikTok Ads Manager' },
+			{ name: 'List API Operations', value: 'listApiOperations', action: 'List the tiktok marketing api operations of call api', description: 'Every operation Call API accepts, with its method, required parameters and TikTok documentation link' },
 			{ name: 'List Audiences', value: 'listAudiences', action: 'List tiktok audiences', description: 'Custom and lookalike audiences of the ad account' },
 			{ name: 'List Campaigns', value: 'listCampaigns', action: 'List tiktok campaigns', description: 'As TikTok has them, also those made in TikTok Ads Manager' },
 			{ name: 'List Countries', value: 'listCountries', action: 'List the countries tiktok delivers a goal to', description: 'Countries for Countries in targeting, per goal' },
@@ -414,7 +421,7 @@ export const tiktokAdsProperties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		description: 'A retry with the same key within 10 minutes answers 409 instead of creating it twice (up to 128 characters)',
-		displayOptions: show(CREATE_OPS),
+		displayOptions: { show: { resource: [RESOURCE], operation: [...CREATE_OPS, 'callApi'] }, hide: { tiktokAdsApiMethod: ['GET'] } },
 	},
 	{
 		displayName: 'New Ad Text',
@@ -582,6 +589,71 @@ export const tiktokAdsProperties: INodeProperties[] = [
 		description: 'Public URL TikTok downloads the file from',
 		displayOptions: show(['uploadVideo', 'uploadImage']),
 	},
+
+	// ---- Call API / List API Operations ----
+	{
+		displayName: 'Method',
+		name: 'tiktokAdsApiMethod',
+		type: 'options',
+		options: [
+			{ name: 'GET', value: 'GET' },
+			{ name: 'POST', value: 'POST' },
+		],
+		default: 'GET',
+		description: 'The method of the TikTok operation (List API Operations shows it)',
+		displayOptions: show(['callApi']),
+	},
+	{
+		displayName: 'Endpoint',
+		name: 'tiktokAdsApiEndpoint',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'report/integrated/get',
+		description: 'TikTok Marketing API path without /open_api/v1.3/, e.g. campaign/get, report/integrated/get, dmp/custom_audience/list. Upload-Post fills in the ad account.',
+		displayOptions: show(['callApi']),
+	},
+	{
+		displayName: 'Query (JSON)',
+		name: 'tiktokAdsApiQuery',
+		type: 'json',
+		default: '',
+		description: 'TikTok\'s query parameters as a JSON object, e.g. {"report_type": "BASIC", "dimensions": ["campaign_id"]}. Lists and objects are sent JSON-encoded, as TikTok reads them.',
+		displayOptions: show(['callApi']),
+	},
+	{
+		displayName: 'Body (JSON)',
+		name: 'tiktokAdsApiBody',
+		type: 'json',
+		default: '',
+		description: 'TikTok\'s JSON body with TikTok\'s field names. Campaigns, ad groups and ads are created paused unless the body sets operation_status ENABLE.',
+		displayOptions: show(['callApi'], { tiktokAdsApiMethod: ['POST'] }),
+	},
+	{
+		displayName: 'Confirm',
+		name: 'tiktokAdsApiConfirm',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to confirm a delete, a change that cannot be undone, or an operation that moves or commits money (those may be unavailable for the account). Without it the API refuses them and nothing changes.',
+		displayOptions: show(['callApi']),
+	},
+	{
+		displayName: 'Area',
+		name: 'tiktokAdsApiArea',
+		type: 'string',
+		default: '',
+		placeholder: 'reporting',
+		description: 'Only the operations of this area: reporting, measurement, smart_plus, ads_extras, audiences, catalogs, commerce, creative, account, business_center, engagement',
+		displayOptions: show(['listApiOperations']),
+	},
+	{
+		displayName: 'Search',
+		name: 'tiktokAdsApiSearch',
+		type: 'string',
+		default: '',
+		description: 'Text to look for in the endpoint and title',
+		displayOptions: show(['listApiOperations']),
+	},
 ];
 
 const csv = (raw: string): string[] =>
@@ -656,6 +728,21 @@ const listQuery = (ctx: NetworkContext, filters: Array<[string, string]> = []): 
 		if (Number.isInteger(n) && n >= 1) qs[field] = n;
 	}
 	return qs;
+};
+
+/** TikTok's path without host, /open_api/v1.3/ or end slashes, encoded per segment, with TikTok's trailing slash. */
+const tiktokEndpoint = (ctx: NetworkContext, raw: string): string => {
+	const path = raw
+		.trim()
+		.replace(/^https?:\/\/[^/]+/i, '')
+		.replace(/^\/+/, '')
+		.replace(/^open_api\/v1\.3\//, '')
+		.replace(/\/+$/, '');
+	const parts = path.split('/');
+	if (!path || parts.some((part) => !part || part === '.' || part === '..')) {
+		return fail(ctx, 'Endpoint must be a TikTok path such as campaign/get (List API Operations lists them)');
+	}
+	return `${parts.map(encodeURIComponent).join('/')}/`;
 };
 
 export const buildTiktokAdsRequest = (node: IExecuteFunctions, itemIndex: number, operation: string): NetworkRequest => {
@@ -819,6 +906,33 @@ export const buildTiktokAdsRequest = (node: IExecuteFunctions, itemIndex: number
 			return call('POST', `${P}/creatives/videos`, { ...account(ctx), video_url: requireStr(ctx, 'tiktokAdsMediaUrl', 'Media URL') });
 		case 'uploadImage':
 			return call('POST', `${P}/creatives/images`, { ...account(ctx), image_url: requireStr(ctx, 'tiktokAdsMediaUrl', 'Media URL') });
+		case 'getCapabilities':
+			return call('GET', `${P}/capabilities`, account(ctx));
+		case 'listApiOperations': {
+			const qs: IDataObject = {};
+			putFilled(ctx, qs, [['tiktokAdsApiArea', 'area'], ['tiktokAdsApiSearch', 'q']]);
+			return call('GET', `${P}/api`, qs);
+		}
+		case 'callApi': {
+			const method = str(ctx, 'tiktokAdsApiMethod') === 'POST' ? 'POST' : 'GET';
+			const endpoint = tiktokEndpoint(ctx, requireStr(ctx, 'tiktokAdsApiEndpoint', 'Endpoint'));
+			const query = jsonObjectParam(ctx, 'tiktokAdsApiQuery', 'Query (JSON)');
+			const confirm = bool(ctx, 'tiktokAdsApiConfirm');
+			if (method === 'GET') {
+				const qs = account(ctx);
+				for (const [k, v] of Object.entries(query)) {
+					if (v !== undefined) qs[k] = v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
+				}
+				if (confirm) qs.confirm = true;
+				return call('GET', `${P}/api/${endpoint}`, qs);
+			}
+			const body: IDataObject = { ...jsonObjectParam(ctx, 'tiktokAdsApiBody', 'Body (JSON)'), ...account(ctx) };
+			if (confirm) body.confirm = true;
+			putFilled(ctx, body, [['tiktokAdsIdempotencyKey', 'idempotency_key']]);
+			const request = call('POST', `${P}/api/${endpoint}`, body);
+			if (Object.keys(query).length) request.qs = query;
+			return request;
+		}
 	}
 	return fail(ctx, `Unsupported TikTok Ads operation: ${operation}`);
 };
