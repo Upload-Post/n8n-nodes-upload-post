@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0
+
+- **Threads Options** on Upload Text, Upload Photo(s) and Upload Video (Meta approved the permissions on 2026-12-17): **Location ID** (tag a place, `threads_location_id`), **Share to Instagram Story** and **Share to Instagram Story in Dark Mode** (`threads_share_to_instagram[_dark_mode]`; the result carries `crossreshare_to_ig_status`), **Reply Approvals** (`threads_enable_reply_approvals`) and **Country Codes** (`threads_allowlisted_country_codes`, comma-separated ISO codes, for accounts Meta made eligible). Location and Share to Instagram need a Threads connection made after they were available: older ones fail with `account_permission_denied` until Threads is reconnected.
+- **Post Actions › Unpublish Post** offers **Threads** (100 deletions per account per 24 hours; `403 threads_reconnect_required` on connections made before deletion was available). Threads posts still cannot be edited.
+
 ## 0.18.0 (2026-12-16)
 
 - **TikTok Ad › Call API**: any operation of TikTok's Marketing API v1.3 by Method and Endpoint, with TikTok's own Query (JSON) and Body (JSON); **List API Operations** (Area, Search) lists them. Created objects are paused; deletes and money operations need **Confirm**.

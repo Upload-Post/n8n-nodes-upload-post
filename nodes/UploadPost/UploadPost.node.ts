@@ -4379,7 +4379,7 @@ class UploadPostV2 implements INodeType {
 					{ name: 'Repost', value: 'repostPost', action: 'Repost a post', description: 'Repost on LinkedIn, X or Threads, or forward / copy a Telegram post to the same chat or another one' },
 					{ name: 'Retry Post', value: 'retryPost', action: 'Retry a failed upload', description: 'Re-enqueue platforms that failed on an upload without re-uploading media. Provide request ID or job ID.' },
 					{ name: 'Save Pin', value: 'savePin', action: 'Save a pinterest pin', description: 'Save a Pinterest pin to a board' },
-					{ name: 'Unpublish Post', value: 'unpublishPost', action: 'Unpublish a post', description: 'Delete a live post from a platform. Instagram, TikTok and Threads are not supported.' },
+					{ name: 'Unpublish Post', value: 'unpublishPost', action: 'Unpublish a post', description: 'Delete a live post from a platform. Instagram, TikTok and Reddit are not supported.' },
 				],
 				default: 'retryPost',
 				displayOptions: { show: { resource: ['postActions'] } },
@@ -4414,12 +4414,13 @@ class UploadPostV2 implements INodeType {
 					{ name: 'Mastodon', value: 'mastodon' },
 					{ name: 'Pinterest', value: 'pinterest' },
 					{ name: 'Telegram', value: 'telegram' },
+					{ name: 'Threads', value: 'threads' },
 					{ name: 'WordPress', value: 'wordpress' },
 					{ name: 'X (Twitter)', value: 'x' },
 					{ name: 'YouTube', value: 'youtube' },
 				],
 				default: 'facebook',
-				description: 'Network to act on. Unpublish is not available for Instagram, TikTok or Threads.',
+				description: 'Network to act on. Unpublish is not available for Instagram, TikTok or Reddit. Threads posts can be unpublished (100 deletions per 24 hours) but not edited.',
 				displayOptions: {
 					show: {
 						resource: ['postActions'],

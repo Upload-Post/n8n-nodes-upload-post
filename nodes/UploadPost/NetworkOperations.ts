@@ -170,6 +170,11 @@ const THREADS_UPLOAD_OPTIONS: Array<[string, string, OptionKind, string[]?]> = [
 	['gifId', 'threads_gif_id', 'string', ['uploadText']],
 	['spoilerMedia', 'threads_spoiler_media', 'boolean', ['uploadPhotos', 'uploadVideo']],
 	['textSpoilers', 'threads_text_spoilers', 'json'],
+	['allowlistedCountryCodes', 'threads_allowlisted_country_codes', 'string'],
+	['enableReplyApprovals', 'threads_enable_reply_approvals', 'boolean'],
+	['locationId', 'threads_location_id', 'string'],
+	['shareToInstagram', 'threads_share_to_instagram', 'boolean'],
+	['shareToInstagramDarkMode', 'threads_share_to_instagram_dark_mode', 'boolean'],
 ];
 
 const X_UPLOAD_OPTIONS: Array<[string, string, OptionKind, string[]?]> = [
@@ -496,8 +501,13 @@ export const uploadExtraProperties: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: { operation: MEDIA_AND_TEXT, platform: ['threads', MANUAL_PLATFORM_VALUE] } },
 		options: [
+			{ displayName: 'Country Codes', name: 'allowlistedCountryCodes', type: 'string', default: '', placeholder: 'US,CA', description: 'Show the post (every post of the thread) only in these countries: comma-separated ISO 3166-1 alpha-2 codes. Only accounts Meta made eligible; on any other the post fails with threads_geo_gating_not_eligible.' },
 			{ displayName: 'Ghost Post', name: 'ghostPost', type: 'boolean', default: false, description: 'Whether to publish a ghost post: a temporary text post of up to 500 characters (Upload Text only; only text spoilers can go with it)' },
 			{ displayName: 'GIF ID', name: 'gifId', type: 'string', default: '', description: 'Upload Text: ID of a GIPHY GIF to attach' },
+			{ displayName: 'Location ID', name: 'locationId', type: 'string', default: '', description: 'Tag a place: numeric Threads location ID (GET /api/uploadposts/threads/locations?q=...). A Threads account connected before location tagging was available fails with account_permission_denied until it is reconnected.' },
+			{ displayName: 'Reply Approvals', name: 'enableReplyApprovals', type: 'boolean', default: false, description: 'Whether replies to the post wait for your approval. The API lists them (GET /api/uploadposts/threads/pending-replies) and approves or ignores each (POST /api/uploadposts/comments/action, approve / ignore).' },
+			{ displayName: 'Share to Instagram Story', name: 'shareToInstagram', type: 'boolean', default: false, description: 'Whether to also share the post to the Instagram Story of the account; the result carries crossreshare_to_ig_status (SUCCESS or FAILED). A Threads account connected before sharing was available fails with account_permission_denied until it is reconnected.' },
+			{ displayName: 'Share to Instagram Story in Dark Mode', name: 'shareToInstagramDarkMode', type: 'boolean', default: false, description: 'Whether to share it to the Instagram Story in dark mode instead' },
 			{ displayName: 'Spoiler Media', name: 'spoilerMedia', type: 'boolean', default: false, description: 'Whether to blur the images or videos as a spoiler (Upload Photo(s) / Upload Video)' },
 			{ displayName: 'Text Spoilers (JSON)', name: 'textSpoilers', type: 'json', default: '', description: 'Ranges of the text of the first post hidden as spoilers, e.g. [{"offset": 0, "length": 5}] (max 10)' },
 		],

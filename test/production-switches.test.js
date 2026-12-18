@@ -1,4 +1,5 @@
-// Options for the API features switched on in production on 2026-11-25, and a
+// Options for the API features switched on in production on 2026-11-25 (and the
+// Threads ones Meta approved on 2026-12-17), and a
 // guard that nothing that is off there reaches the node. Runs the
 // compiled node's execute() with a fake n8n context and checks the request.
 const { test } = require('node:test');
@@ -62,8 +63,7 @@ const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/Networ
 test('nothing that is off in production is offered', () => {
 	for (const marker of [
 		'/ads/meta', '/ads/linkedin', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection', 'instagram_audio_id', 'instagram_paid_partnership',
-		'instagram_poll', 'instagram_product_tags', 'threads_location_id', 'threads_enable_reply_approvals',
-		'threads_allowlisted_country_codes', 'threads_share_to_instagram', 'facebook_tags', 'linkedin/reactions',
+		'instagram_poll', 'instagram_product_tags', 'facebook_tags', 'linkedin/reactions',
 		'participant_ids', 'include_users', 'Not Generally Available Yet', 'whatsapp/flows', 'visitor-posts',
 	]) {
 		assert.ok(!SOURCES.includes(marker), marker);
@@ -81,6 +81,32 @@ test('Threads options, each only where the API reads it', async () => {
 	assert.equal(photos.threads_spoiler_media, 'true');
 	assert.equal(photos.threads_gif_id, undefined);
 	assert.equal(photos.threads_ghost_post, undefined);
+});
+
+test('Threads options approved by Meta on 2026-12-17: location, share to Instagram, reply approvals, countries', async () => {
+	const options = {
+		locationId: '123456',
+		shareToInstagram: true,
+		shareToInstagramDarkMode: false,
+		enableReplyApprovals: true,
+		allowlistedCountryCodes: ' US,CA ',
+	};
+	for (const operation of ['uploadText', 'uploadPhotos', 'uploadVideo']) {
+		const f = formFields(await run(upload(operation, { platform: ['threads'], threadsPostOptions: options })));
+		assert.equal(f.threads_location_id, '123456', operation);
+		assert.equal(f.threads_share_to_instagram, 'true', operation);
+		assert.equal(f.threads_share_to_instagram_dark_mode, 'false', operation);
+		assert.equal(f.threads_enable_reply_approvals, 'true', operation);
+		assert.equal(f.threads_allowlisted_country_codes, 'US,CA', operation);
+	}
+	const other = formFields(await run(upload('uploadText', { platform: ['x'], threadsPostOptions: options })));
+	assert.equal(other.threads_location_id, undefined, 'not sent without Threads');
+});
+
+test('Unpublish Post: Threads', async () => {
+	const req = await run({ resource: 'postActions', operation: 'unpublishPost', postActionPlatform: 'threads', postActionUser: 'acme', postActionPostId: '178' });
+	assert.match(req.url, /\/uploadposts\/posts\/unpublish$/);
+	assert.deepEqual(req.body, { platform: 'threads', user: 'acme', post_id: '178' });
 });
 
 test('Facebook text options: backdating', async () => {
@@ -107,7 +133,7 @@ test('Instagram: a single video through Upload Photos takes the Reel fields', as
 test('without the new options no new field is sent', async () => {
 	const f = formFields(await run(upload('uploadText', { platform: ['threads', 'facebook'], facebookPageId: 'page-1' })));
 	for (const key of Object.keys(f)) {
-		assert.ok(!/^(threads_(gif|ghost|spoiler|text_spoilers)|facebook_backdated)/.test(key), key);
+		assert.ok(!/^(threads_(gif|ghost|spoiler|text_spoilers|location|share|enable_reply|allowlisted)|facebook_backdated)/.test(key), key);
 	}
 });
 

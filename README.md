@@ -162,7 +162,7 @@ The node provides the following operations grouped for clarity:
 
 ### Post Actions
 - **Retry Post**: Re-enqueue failed platforms of an upload without re-uploading media (`request_id` or `job_id`).
-- **Unpublish Post**: Delete a live post. Not available for Instagram, TikTok or Threads. Telegram: **Telegram Delete All Messages** removes every message of the post (album items, caption rest, first comment), not only Post ID.
+- **Unpublish Post**: Delete a live post. Not available for Instagram, TikTok or Reddit. Threads: up to 100 deletions per account per 24 hours; a Threads account connected before deletion was available answers `403 threads_reconnect_required` until it is reconnected once. Telegram: **Telegram Delete All Messages** removes every message of the post (album items, caption rest, first comment), not only Post ID.
 - **Edit Post**: Update caption/metadata on a live post. Telegram: new text or caption, **Telegram Action** (pin, unpin, stop poll, stop live location); Google Business: Message becomes the post summary. **Extra Fields (JSON)** passes any other documented field (buttons, media replacement, call to action...).
 - **Repost**: Repost on LinkedIn, X or Threads, or forward / copy a Telegram post (**Telegram Mode**, **Telegram Target Chat ID**, **Telegram All Messages**; Message is the new caption of a copy).
 - **Save Pin**: Save a Pinterest pin to a board.
@@ -386,7 +386,7 @@ If you saw duplicate posts on an older version of this node, upgrade: versions b
 ### Platform-Specific Options
 
 #### New in 0.11.0
-- **Threads Options**: GIF ID and Ghost Post (Upload Text), Spoiler Media (Upload Photo(s) / Video), Text Spoilers.
+- **Threads Options**: GIF ID and Ghost Post (Upload Text), Spoiler Media (Upload Photo(s) / Video), Text Spoilers, Location ID (a Threads location id), Share to Instagram Story (optionally in dark mode; the result carries `crossreshare_to_ig_status`), Reply Approvals and Country Codes (geo-gating, for accounts Meta made eligible). Location and Share to Instagram need a Threads connection made after they were available: older ones fail with `account_permission_denied` until Threads is reconnected.
 - **X Video and Clip Options**: video card title, description and call to action (Upload Video); clip of another post's video (Upload Text).
 - **Facebook Text Options**, Upload Text: Backdated Time and its granularity.
 - **Instagram Options (Single Video)**, Upload Photo(s): when the only item is a video it is published as a Reel with Cover URL, Thumbnail Offset, Share to Feed and Audio Name.
