@@ -1,0 +1,74 @@
+{
+  "name": "Cross-post a short video (Instagram, YouTube, TikTok)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "videoUrl",
+              "name": "videoUrl",
+              "value": "https://example.com/my-short-video.mp4",
+              "type": "string"
+            },
+            {
+              "id": "title",
+              "name": "title",
+              "value": "My new short video #shorts",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Edit video details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "resource": "uploads",
+        "operation": "uploadVideo",
+        "user": "__manual_user__",
+        "userManual": "YOUR_UPLOAD_POST_PROFILE_NAME",
+        "platform": ["instagram", "youtube", "tiktok"],
+        "video": "={{ $json.videoUrl }}",
+        "waitForCompletion": true,
+        "additionalFields": {
+          "title": "={{ $json.title }}"
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Upload Post",
+      "type": "n8n-nodes-upload-post.uploadPost",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "credentials": {
+        "uploadPostApi": {
+          "id": null,
+          "name": "Upload Post account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [[{ "node": "Edit video details", "type": "main", "index": 0 }]]
+    },
+    "Edit video details": {
+      "main": [[{ "node": "Upload Post", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "meta": { "templateCredsSetupCompleted": false }
+}

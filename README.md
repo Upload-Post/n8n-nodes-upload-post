@@ -531,6 +531,14 @@ If you saw duplicate posts on an older version of this node, upgrade: versions b
 Related docs:
 - Profiles & JWT reference (context): [User Profiles API](https://docs.upload-post.com/api/user-profiles#create-user-profile)
 
+## Examples
+
+Importable example workflows live in [`examples/`](examples/):
+
+- **Cross-post a short video** — publish one video to Instagram,
+  YouTube and TikTok in a single run
+  ([`examples/cross-post-short-video.json`](examples/cross-post-short-video.json)).
+
 ## Resources
 
 *   [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
