@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- **Instagram music on Reels** (Upload Video › Instagram Fields): **Instagram Audio ID** (`instagram_audio_id`, the `audio_id` of a search result), **Instagram Audio Volume** and **Instagram Video Volume** (1-100; 0 leaves Instagram's default; only sent with an Audio ID). Reels only. Version 2 only.
+- **Monitoring › Search Instagram Audio**: trending music, a search by song or artist (Query), original sounds (Audio Type) or one audio by Audio ID (`GET /api/uploadposts/instagram/audio`). Version 2 only.
+- Both need the `audio` capability on the Instagram account (`capabilities` in Get Users). An account connected before the current Instagram connection answers `400 instagram_reconnect_required` with a `connect_url`: reconnect Instagram once.
+- **Instagram Audio Name** now says what it does: it renames the video's own sound and adds no music.
+
 ## 0.19.0
 
 - **Threads Options** on Upload Text, Upload Photo(s) and Upload Video (Meta approved the permissions on 2026-12-17): **Location ID** (tag a place, `threads_location_id`), **Share to Instagram Story** and **Share to Instagram Story in Dark Mode** (`threads_share_to_instagram[_dark_mode]`; the result carries `crossreshare_to_ig_status`), **Reply Approvals** (`threads_enable_reply_approvals`) and **Country Codes** (`threads_allowlisted_country_codes`, comma-separated ISO codes, for accounts Meta made eligible). Location and Share to Instagram need a Threads connection made after they were available: older ones fail with `account_permission_denied` until Threads is reconnected.

@@ -7,8 +7,8 @@ const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'nodes/UploadPost/UploadPost.node.ts'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
-test('package version is 0.19.0', () => {
-	assert.equal(pkg.version, '0.19.0');
+test('package version is 0.20.0', () => {
+	assert.equal(pkg.version, '0.20.0');
 });
 
 test('upload platforms include the credential channels from the current API', () => {
@@ -44,6 +44,9 @@ test('sends credential-platform fields the SDK allowlists', () => {
 		'youtube_notify_subscribers',
 		'youtube_publish_at',
 		'instagram_alt_text',
+		'instagram_audio_id',
+		'instagram_audio_volume',
+		'instagram_video_volume',
 		'linkedin_disable_reshare',
 		'tiktok_is_ads_only',
 		'bluesky_gallery',
@@ -65,6 +68,7 @@ test('exposes current API operations', () => {
 		'getGoogleBusinessLocations',
 		'getTiktokTrendingMusic',
 		'searchTiktokMusic',
+		'searchInstagramAudio',
 		'getTiktokLocations',
 		'getTiktokSettings',
 		'testNotifications',

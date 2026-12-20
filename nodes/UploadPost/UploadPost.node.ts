@@ -864,6 +864,17 @@ const applyInstagramOptions = async (ctx: ExecutionContext, operation: UploadOpe
 		}
 		if (audioName) formData.audio_name = audioName;
 		if (thumbOffset) formData.thumb_offset = thumbOffset;
+
+		// Music from Instagram's library (Reels only; the API refuses it on a Story).
+		// The volumes only mean something with a track, so they ride with it.
+		const audioId = String(ctx.node.getNodeParameter('instagramAudioId', ctx.itemIndex, '') ?? '').trim();
+		if (audioId) {
+			formData.instagram_audio_id = audioId;
+			const audioVolume = ctx.node.getNodeParameter('instagramAudioVolume', ctx.itemIndex, 0) as number;
+			const videoVolume = ctx.node.getNodeParameter('instagramVideoVolume', ctx.itemIndex, 0) as number;
+			if (audioVolume > 0) formData.instagram_audio_volume = audioVolume;
+			if (videoVolume > 0) formData.instagram_video_volume = videoVolume;
+		}
 	}
 
 	if (operation === 'uploadPhotos') {
@@ -1738,6 +1749,25 @@ const buildMonitoringRequest = (ctx: ExecutionContext): RequestConfig => {
 			if (limit) qs.limit = limit;
 			return {
 				endpoint: '/uploadposts/tiktok/music/search',
+				method: 'GET',
+				qs,
+				isUploadOperation: false,
+				waitForCompletion: false,
+			};
+		}
+		case 'searchInstagramAudio': {
+			// Music for Instagram Reels: no query = trending, Audio ID = one audio's details.
+			const qs: IDataObject = {
+				profile: ctx.node.getNodeParameter('instagramAudioProfile', ctx.itemIndex) as string,
+			};
+			const audioType = ctx.node.getNodeParameter('instagramAudioType', ctx.itemIndex, 'music') as string;
+			if (audioType) qs.audio_type = audioType;
+			const query = (ctx.node.getNodeParameter('instagramAudioQuery', ctx.itemIndex, '') as string).trim();
+			if (query) qs.q = query;
+			const audioId = String(ctx.node.getNodeParameter('instagramAudioLookupId', ctx.itemIndex, '') ?? '').trim();
+			if (audioId) qs.audio_id = audioId;
+			return {
+				endpoint: '/uploadposts/instagram/audio',
 				method: 'GET',
 				qs,
 				isUploadOperation: false,
@@ -3094,6 +3124,7 @@ class UploadPostV2 implements INodeType {
 					{ name: 'Get Upload Status', value: 'getStatus', action: 'Get upload status', description: 'Check the status of an upload using the request_id' },
 					{ name: 'List Scheduled Posts', value: 'listScheduled', action: 'List scheduled posts', description: 'List your scheduled (future) posts' },
 					{ name: 'Resolve LinkedIn Organization', value: 'resolveLinkedinOrganization', action: 'Resolve a linkedin organization', description: 'Turn any LinkedIn company, showcase or school Page URL, vanity name or ID into its URN and exact name, ready to mention in a post as @[Exact Name](urn:li:organization:ID). Works for any Page, not only the ones you administer.' },
+					{ name: 'Search Instagram Audio', value: 'searchInstagramAudio', action: 'Search instagram audio', description: 'Music from Instagram\'s library for a Reel: trending tracks, a search by song or artist, original sounds, or one audio by ID. Use its audio_id as Instagram Audio ID on Upload Video.' },
 					{ name: 'Search TikTok Music', value: 'searchTiktokMusic', action: 'Search tiktok music', description: 'Search TikTok music by query for a connected profile' },
 				],
 				default: 'getStatus',
@@ -5352,6 +5383,51 @@ class UploadPostV2 implements INodeType {
 					},
 				],
 			},
+			{
+				displayName: 'User Identifier Name or ID',
+				name: 'instagramAudioProfile',
+				type: 'options',
+				noDataExpression: true,
+				required: true,
+				default: '',
+				description: 'Profile with Instagram connected. Its Instagram account needs the audio capability (see capabilities in Get Users): one connected before the current Instagram connection answers 400 instagram_reconnect_required with a connect_url until Instagram is reconnected once. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				typeOptions: { loadOptionsMethod: 'getUserProfiles' },
+				displayOptions: { show: { operation: ['searchInstagramAudio'] } },
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: { show: { operation: ['searchInstagramAudio'] } },
+				options: [
+					{
+						displayName: 'Audio ID',
+						name: 'instagramAudioLookupId',
+						type: 'string',
+						default: '',
+						description: 'Numeric audio_id: returns that one audio\'s details instead of a list',
+					},
+					{
+						displayName: 'Audio Type',
+						name: 'instagramAudioType',
+						type: 'options',
+						options: [
+							{ name: 'Music', value: 'music', description: 'Licensed tracks from Instagram\'s music library' },
+							{ name: 'Original Sound', value: 'original_sound', description: 'Sounds from other Reels' },
+						],
+						default: 'music',
+					},
+					{
+						displayName: 'Query',
+						name: 'instagramAudioQuery',
+						type: 'string',
+						default: '',
+						description: 'Song title, artist or keywords (up to 100 characters). Leave empty to get what is trending.',
+					},
+				],
+			},
 
 			// Create user
 			{
@@ -6273,11 +6349,28 @@ class UploadPostV2 implements INodeType {
 						displayOptions: { show: { '/operation': ['uploadPhotos'] } },
 					},
 					{
+						displayName: 'Instagram Audio ID (Reel Music)',
+						name: 'instagramAudioId',
+						type: 'string',
+						default: '',
+						description: 'Music from Instagram\'s library to add to the Reel: the numeric audio_id from Monitoring › Search Instagram Audio. Reels only (a Story fails with instagram_audio_reels_only). Needs the audio capability on the Instagram account (see capabilities in Get Users): one connected before the current Instagram connection fails with 400 instagram_reconnect_required and a connect_url until Instagram is reconnected once. Leave empty to skip.',
+						displayOptions: { show: { '/operation': ['uploadVideo'] } },
+					},
+					{
 						displayName: 'Instagram Audio Name (Video)',
 						name: 'instagramAudioName',
 						type: 'string',
 						default: '',
-						description: 'Name of the audio track for Instagram video. Only for Upload Video.',
+						description: 'Renames the video\'s own sound as it shows on the Reel. It adds no music: for a track from Instagram\'s library use Instagram Audio ID. Only for Upload Video.',
+						displayOptions: { show: { '/operation': ['uploadVideo'] } },
+					},
+					{
+						displayName: 'Instagram Audio Volume (Reel Music)',
+						name: 'instagramAudioVolume',
+						type: 'number',
+						default: 0,
+						typeOptions: { minValue: 0, maxValue: 100 },
+						description: 'Volume (1-100) of the Instagram Audio ID track. 0 leaves Instagram\'s default (100). Only sent with an Instagram Audio ID.',
 						displayOptions: { show: { '/operation': ['uploadVideo'] } },
 					},
 					{
@@ -6349,6 +6442,15 @@ class UploadPostV2 implements INodeType {
 						default: '',
 						description: 'Comma-separated user tags for Instagram. Sent as a string.',
 						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
+					},
+					{
+						displayName: 'Instagram Video Volume (Reel Music)',
+						name: 'instagramVideoVolume',
+						type: 'number',
+						default: 0,
+						typeOptions: { minValue: 0, maxValue: 100 },
+						description: 'Volume (1-100) of the video\'s own sound while the Instagram Audio ID track plays. 0 leaves Instagram\'s default (100). Only sent with an Instagram Audio ID.',
+						displayOptions: { show: { '/operation': ['uploadVideo'] } },
 					},
 				],
 			},

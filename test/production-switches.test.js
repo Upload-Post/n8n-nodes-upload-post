@@ -1,5 +1,6 @@
 // Options for the API features switched on in production on 2026-11-25 (and the
-// Threads ones Meta approved on 2026-12-17), and a
+// Threads ones Meta approved on 2026-12-17, and Instagram music on Reels, on
+// since 2026-12-20), and a
 // guard that nothing that is off there reaches the node. Runs the
 // compiled node's execute() with a fake n8n context and checks the request.
 const { test } = require('node:test');
@@ -62,7 +63,7 @@ const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/Networ
 
 test('nothing that is off in production is offered', () => {
 	for (const marker of [
-		'/ads/meta', '/ads/linkedin', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection', 'instagram_audio_id', 'instagram_paid_partnership',
+		'/ads/meta', '/ads/linkedin', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection', 'instagram_paid_partnership',
 		'instagram_poll', 'instagram_product_tags', 'facebook_tags', 'linkedin/reactions',
 		'participant_ids', 'include_users', 'Not Generally Available Yet', 'whatsapp/flows', 'visitor-posts',
 	]) {
@@ -193,4 +194,54 @@ test('create comment: Instagram top-level comment without Comment ID', async () 
 	const req = await run({ resource: 'instagram', operation: 'createComment', instagramUser: 'acme', commentPlatform: 'instagram', createCommentMessage: 'Hi', createCommentPostId: '1789' });
 	assert.equal(req.body.post_id, '1789');
 	assert.equal(req.body.comment_id, undefined);
+});
+
+test('Instagram music on Reels: Audio ID and volumes on Upload Video, only with a track', async () => {
+	const v2 = (extra) => ({ ...upload('uploadVideo', { platform: ['instagram'], instagramMediaType: 'REELS' }), ...extra });
+	const withMusic = formFields(await run(v2({ instagramAudioId: ' 1234567890 ', instagramAudioVolume: 80, instagramVideoVolume: 20 })));
+	assert.equal(withMusic.instagram_audio_id, '1234567890');
+	assert.equal(withMusic.instagram_audio_volume, '80');
+	assert.equal(withMusic.instagram_video_volume, '20');
+	const defaults = formFields(await run(v2({ instagramAudioId: '1234567890' })));
+	assert.equal(defaults.instagram_audio_id, '1234567890');
+	assert.equal(defaults.instagram_audio_volume, undefined, '0 leaves Instagram\'s default');
+	assert.equal(defaults.instagram_video_volume, undefined);
+	const noTrack = formFields(await run(v2({ instagramAudioVolume: 80, instagramVideoVolume: 20 })));
+	assert.equal(noTrack.instagram_audio_id, undefined);
+	assert.equal(noTrack.instagram_audio_volume, undefined, 'volumes ride only with a track');
+	const photos = formFields(await run(upload('uploadPhotos', { platform: ['instagram'], instagramAudioId: '1234567890' })));
+	assert.equal(photos.instagram_audio_id, undefined, 'photos never send it');
+	const other = formFields(await run(upload('uploadVideo', { platform: ['tiktok'], instagramAudioId: '1234567890' })));
+	assert.equal(other.instagram_audio_id, undefined, 'not sent without Instagram');
+});
+
+test('Monitoring > Search Instagram Audio', async () => {
+	let req = await run({ resource: 'monitoring', operation: 'searchInstagramAudio', instagramAudioProfile: 'acme' });
+	assert.equal(req.method, 'GET');
+	assert.match(req.url, /\/uploadposts\/instagram\/audio$/);
+	assert.deepEqual(req.qs, { profile: 'acme', audio_type: 'music' }, 'no query = trending music');
+	req = await run({ resource: 'monitoring', operation: 'searchInstagramAudio', instagramAudioProfile: 'acme', instagramAudioType: 'original_sound', instagramAudioQuery: ' summer vibes ' });
+	assert.deepEqual(req.qs, { profile: 'acme', audio_type: 'original_sound', q: 'summer vibes' });
+	req = await run({ resource: 'monitoring', operation: 'searchInstagramAudio', instagramAudioProfile: 'acme', instagramAudioLookupId: '1234567890' });
+	assert.equal(req.qs.audio_id, '1234567890');
+});
+
+test('version 2 offers the Instagram music fields and the search, version 1 is unchanged', () => {
+	const node = new UploadPost();
+	const v1 = JSON.stringify(node.getNodeType(1).description.properties);
+	const v2 = node.getNodeType(2).description.properties;
+	const instagram = v2.find((p) => p.name === 'instagramFields');
+	const names = instagram.options.map((o) => o.name);
+	for (const name of ['instagramAudioId', 'instagramAudioVolume', 'instagramVideoVolume']) {
+		assert.ok(names.includes(name), name);
+		assert.ok(!v1.includes(`'${name}'`) && !v1.includes(`"${name}"`), `v1 has no ${name}`);
+	}
+	const audioId = instagram.options.find((o) => o.name === 'instagramAudioId');
+	assert.match(audioId.description, /Search Instagram Audio/);
+	assert.match(audioId.description, /Reels only/);
+	assert.match(audioId.description, /reconnected/);
+	assert.match(instagram.options.find((o) => o.name === 'instagramAudioName').description, /adds no music/);
+	const monitoring = v2.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('monitoring'));
+	assert.ok(monitoring.options.some((o) => o.value === 'searchInstagramAudio'));
+	assert.ok(!v1.includes('searchInstagramAudio'));
 });

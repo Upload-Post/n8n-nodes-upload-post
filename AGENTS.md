@@ -174,6 +174,7 @@ Agent → Content Generation → Upload Post Node → Multiple Platforms
   - `TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED`: Auto-share if performs well
   - `TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS`: Manual decision later
 - **Video Options**: Share to feed, collaborators, cover URL
+- **Music on Reels**: Monitoring › Search Instagram Audio (trending, search, original sounds) gives an `audio_id`; pass it as Instagram Audio ID on Upload Video (Reels only), with optional track and video volumes (1-100). Needs `audio` in the Instagram account's `capabilities`; otherwise `400 instagram_reconnect_required` with `connect_url`: reconnect Instagram once
 - **Best Practice**: Use high-quality, vertical videos for Reels
 
 ### TikTok

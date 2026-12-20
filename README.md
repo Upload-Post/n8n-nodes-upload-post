@@ -106,7 +106,7 @@ The node provides the following operations grouped for clarity:
   - Platform-specific parameters available for: Bluesky, Discord, Facebook, Google Business, Instagram, LinkedIn, Mastodon, Pinterest, Reddit, Telegram, Threads, TikTok, WordPress, X (Twitter), YouTube.
   - **YouTube**: Custom thumbnail (URL/binary), tags, category, privacy, embeddable, license, public stats, made for kids, synthetic media declaration, geo-restrictions, paid product placement, recording date, default language/audio language.
   - **Facebook**: Page selection, video state (Published/Draft), media type (Reels/Stories).
-  - **Instagram**: Media type (Reels/Stories), share to feed, collaborators, cover URL, audio name, user tags, location ID, thumb offset.
+  - **Instagram**: Media type (Reels/Stories), share to feed, collaborators, cover URL, audio name, music from Instagram's library on Reels (audio ID and volumes), user tags, location ID, thumb offset.
   - **TikTok**: Privacy level, disable duet/stitch/comments, cover timestamp, brand content toggles, AI-generated content flag, post mode.
   - **LinkedIn**: Visibility settings, Page selection, video description.
   - **Pinterest**: Board selection, cover image options (URL/base64/keyframe).
@@ -159,6 +159,7 @@ The node provides the following operations grouped for clarity:
   - Paste `mention` (`@[Exact Name](urn:li:organization:ID)`) into the LinkedIn post text. LinkedIn only links a company mention whose name matches the Page **exactly, capitals included**; otherwise it is published as plain text. `@company-vanity` in the post text is also resolved on publish.
   - Person profiles (`/in/…`) cannot be resolved (`400 linkedin_person_not_resolvable`). Live lookups count against 60 per hour per account; cached Pages (`cached: true`) are free.
 - **Get TikTok Trending Music / Search TikTok Music / Get TikTok Locations / Get TikTok Publishing Settings**: TikTok discovery helpers (music IDs, location IDs, creator capabilities).
+- **Search Instagram Audio**: music from Instagram's library for a Reel (`GET /api/uploadposts/instagram/audio`). Parameters: User Identifier; under Additional Fields, Audio Type (Music, the default, or Original Sound: sounds from other Reels), Query (song, artist or keywords; empty = what is trending) and Audio ID (one audio's details). Each result has `audio_id`, `title`, `display_artist`, `duration_in_ms`, `audio_type` and `on_platform_audio_preview_link`; answers are cached 10 minutes (`cached`). Needs the `audio` capability on the Instagram account (Get Users › `capabilities`): an account connected before the current Instagram connection answers `400 instagram_reconnect_required` with a `connect_url` until Instagram is reconnected once.
 
 ### Post Actions
 - **Retry Post**: Re-enqueue failed platforms of an upload without re-uploading media (`request_id` or `job_id`).
@@ -410,6 +411,7 @@ If you saw duplicate posts on an older version of this node, upgrade: versions b
 #### Instagram
 - **Media Type**: Image (feed photos), Stories, Reels (video).
 - **Video Options**: Share to feed, collaborators (comma-separated usernames), cover URL, audio name, user tags (comma-separated), location ID, thumb offset.
+- **Music on Reels** (Instagram Fields): **Instagram Audio ID** = an `audio_id` from Monitoring › Search Instagram Audio (`instagram_audio_id`), with optional **Instagram Audio Volume** (the track) and **Instagram Video Volume** (the video's own sound), 1-100; 0 leaves Instagram's default (100) and the volumes are only sent with an Audio ID. Reels only (`instagram_audio_reels_only` on a Story). Needs the `audio` capability on the Instagram account: an account connected before the current Instagram connection fails with `400 instagram_reconnect_required` and a `connect_url` until Instagram is reconnected once. **Audio Name** is different: it only renames the video's own sound.
 - **Photo Cover Index**: Which photo to use as cover (0-based index).
 
 #### TikTok
