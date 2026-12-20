@@ -1,6 +1,7 @@
 // Options for the API features switched on in production on 2026-11-25 (and the
-// Threads ones Meta approved on 2026-12-17, and Instagram music on Reels, on
-// since 2026-12-20), and a
+// Threads ones Meta approved on 2026-12-17, and Instagram music on Reels, polls,
+// comment prompts, the Paid partnership label, Business Discovery, collaboration
+// invites and copyright checks, on since 2026-12-20), and a
 // guard that nothing that is off there reaches the node. Runs the
 // compiled node's execute() with a fake n8n context and checks the request.
 const { test } = require('node:test');
@@ -63,8 +64,8 @@ const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/Networ
 
 test('nothing that is off in production is offered', () => {
 	for (const marker of [
-		'/ads/meta', '/ads/linkedin', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection', 'instagram_paid_partnership',
-		'instagram_poll', 'instagram_product_tags', 'facebook_tags', 'linkedin/reactions',
+		'/ads/meta', '/ads/linkedin', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection',
+		'instagram_product_tags', 'facebook_tags', 'linkedin/reactions',
 		'participant_ids', 'include_users', 'Not Generally Available Yet', 'whatsapp/flows', 'visitor-posts',
 	]) {
 		assert.ok(!SOURCES.includes(marker), marker);
@@ -244,4 +245,100 @@ test('version 2 offers the Instagram music fields and the search, version 1 is u
 	const monitoring = v2.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('monitoring'));
 	assert.ok(monitoring.options.some((o) => o.value === 'searchInstagramAudio'));
 	assert.ok(!v1.includes('searchInstagramAudio'));
+});
+
+test('Instagram poll, comment prompt and Paid partnership on uploads, sent only when filled', async () => {
+	const reel = formFields(await run(upload('uploadVideo', { platform: ['instagram'], instagramMediaType: 'REELS', instagramPollOptions: ' Yes , No ,, Maybe ', instagramPollExtended: true })));
+	assert.equal(reel.instagram_poll, '["Yes","No","Maybe"]', 'comma-separated options become a JSON list');
+	assert.equal(reel.instagram_poll_extended, 'true');
+	const json = formFields(await run(upload('uploadPhotos', { platform: ['instagram'], instagramPollOptions: '["Yes, sure", "No"]' })));
+	assert.equal(json.instagram_poll, '["Yes, sure","No"]', 'a JSON list keeps commas inside options');
+	const photo = formFields(await run(upload('uploadPhotos', { platform: ['instagram'], instagramCommentPrompt: true, instagramPaidPartnership: true, instagramSponsorIds: '17841400000000001, 17841400000000002' })));
+	assert.equal(photo.instagram_comment_prompt, 'true');
+	assert.equal(photo.instagram_paid_partnership, 'true');
+	assert.equal(photo.instagram_sponsor_ids, '["17841400000000001","17841400000000002"]');
+	const plain = formFields(await run(upload('uploadVideo', { platform: ['instagram'], instagramPollExtended: true })));
+	for (const field of ['instagram_poll', 'instagram_poll_extended', 'instagram_comment_prompt', 'instagram_paid_partnership', 'instagram_sponsor_ids']) {
+		assert.equal(plain[field], undefined, `${field} is not sent when empty`);
+	}
+	const other = formFields(await run(upload('uploadVideo', { platform: ['tiktok'], instagramPollOptions: 'Yes, No', instagramPaidPartnership: true })));
+	assert.equal(other.instagram_poll, undefined, 'not sent without Instagram');
+	assert.equal(other.instagram_paid_partnership, undefined);
+	await assert.rejects(run(upload('uploadPhotos', { platform: ['instagram'], instagramPollOptions: '["Yes", ' })), /not a valid JSON list/);
+});
+
+test('Status & History > Instagram reads, each with only its own fields', async () => {
+	const read = (operation, extra) => run({ resource: 'monitoring', operation, instagramReadProfile: 'acme', ...extra });
+	let req = await read('getInstagramBusinessAccount', { instagramDiscoveryUsername: ' @brand.co ', instagramReadLimit: 9, instagramReadMediaId: '1' });
+	assert.equal(req.method, 'GET');
+	assert.match(req.url, /\/uploadposts\/instagram\/business-discovery$/);
+	assert.deepEqual(req.qs, { profile: 'acme', username: 'brand.co', media_limit: 12 });
+	req = await read('getInstagramBusinessAccount', { instagramDiscoveryUsername: 'brand', instagramDiscoveryMediaLimit: 0, instagramReadAfter: 'c1' });
+	assert.deepEqual(req.qs, { profile: 'acme', username: 'brand', media_limit: 0, after: 'c1' });
+	req = await read('getInstagramCollabInvites', { instagramReadLimit: 20, instagramReadAfter: 'c2' });
+	assert.match(req.url, /\/uploadposts\/instagram\/collaboration-invites$/);
+	assert.deepEqual(req.qs, { profile: 'acme', limit: 20, after: 'c2' });
+	req = await read('getInstagramCollaborativeMedia', { instagramCollabMediaId: '178' });
+	assert.match(req.url, /\/uploadposts\/instagram\/collaborative-media$/);
+	assert.deepEqual(req.qs, { profile: 'acme', media_id: '178' });
+	req = await read('getInstagramPoll', { instagramReadMediaId: ' 178 ', instagramReadLimit: 5, instagramReadAfter: 'x' });
+	assert.match(req.url, /\/uploadposts\/instagram\/media\/178\/poll$/);
+	assert.deepEqual(req.qs, { profile: 'acme' });
+	req = await read('getInstagramPromptResponses', { instagramReadMediaId: '178', instagramReadLimit: 5 });
+	assert.match(req.url, /\/uploadposts\/instagram\/media\/178\/prompt-responses$/);
+	assert.deepEqual(req.qs, { profile: 'acme', limit: 5 });
+	req = await read('getInstagramCopyright', { instagramReadMediaId: '179' });
+	assert.match(req.url, /\/uploadposts\/instagram\/media\/179\/copyright$/);
+	assert.deepEqual(req.qs, { profile: 'acme' });
+	await assert.rejects(read('getInstagramCopyright', { instagramReadMediaId: '17/9' }), /numeric Instagram media ID/);
+});
+
+test('Post Action > Answer Instagram Collaboration Invite', async () => {
+	const answer = (extra) => run({ resource: 'postActions', operation: 'answerInstagramCollabInvite', postActionUser: 'acme', instagramInviteMediaId: '178', ...extra });
+	let req = await answer({});
+	assert.equal(req.method, 'POST');
+	assert.match(req.url, /\/uploadposts\/instagram\/collaboration-invites$/);
+	assert.deepEqual(req.body, { profile: 'acme', media_id: '178', accept: true });
+	req = await answer({ instagramInviteAnswer: 'decline' });
+	assert.deepEqual(req.body, { profile: 'acme', media_id: '178', accept: false });
+	await assert.rejects(answer({ instagramInviteMediaId: 'abc' }), /numeric Instagram media ID/);
+});
+
+test('version 2 offers the opened Instagram fields and operations, version 1 is unchanged', () => {
+	const node = new UploadPost();
+	const v1 = JSON.stringify(node.getNodeType(1).description.properties);
+	const v2 = node.getNodeType(2).description.properties;
+	const instagram = v2.find((p) => p.name === 'instagramFields');
+	for (const name of ['instagramPollOptions', 'instagramPollExtended', 'instagramCommentPrompt', 'instagramPaidPartnership', 'instagramSponsorIds']) {
+		const option = instagram.options.find((o) => o.name === name);
+		assert.ok(option, name);
+		assert.deepEqual(option.displayOptions.show['/operation'], ['uploadVideo', 'uploadPhotos'], `${name} on videos and photos`);
+		assert.ok(!v1.includes(`"${name}"`), `v1 has no ${name}`);
+	}
+	for (const name of ['instagramPollOptions', 'instagramCommentPrompt', 'instagramPaidPartnership', 'instagramSponsorIds']) {
+		const { description } = instagram.options.find((o) => o.name === name);
+		assert.match(description, /instagram_reconnect_required/);
+		assert.match(description, /reconnected once/);
+	}
+	for (const name of ['instagramPollOptions', 'instagramCommentPrompt']) {
+		const { description } = instagram.options.find((o) => o.name === name);
+		assert.match(description, /not Stories/);
+		assert.match(description, /caption/);
+	}
+	const monitoring = v2.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('monitoring'));
+	const posts = v2.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('postActions'));
+	for (const op of ['getInstagramBusinessAccount', 'getInstagramCollabInvites', 'getInstagramCollaborativeMedia', 'getInstagramCopyright', 'getInstagramPoll', 'getInstagramPromptResponses']) {
+		assert.ok(monitoring.options.some((o) => o.value === op), op);
+		assert.ok(!v1.includes(op), `v1 has no ${op}`);
+	}
+	assert.ok(posts.options.some((o) => o.value === 'answerInstagramCollabInvite'));
+	assert.ok(!v1.includes('answerInstagramCollabInvite'));
+	const opened = JSON.stringify([
+		instagram,
+		monitoring,
+		posts,
+		...v2.filter((p) => /^instagram(Read|Discovery|Invite)/.test(p.name) || (p.name === 'additionalFields' && JSON.stringify(p).includes('instagramRead'))),
+	]);
+	for (const word of [/Unified Login/i, /allowlist/i, /feature switch/i, /App Review/i]) assert.doesNotMatch(opened, word);
+	assert.match(JSON.stringify(v2.find((p) => p.name === 'instagramReadMediaId')), /instagram_copyright_video_only/);
 });

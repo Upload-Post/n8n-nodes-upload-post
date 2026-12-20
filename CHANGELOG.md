@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+- **Instagram poll, comment prompt and Paid partnership** (Upload Video and Upload Photo(s) › Instagram Fields): **Instagram Poll Options** (`instagram_poll`: 2-4 options of 1-25 characters, comma-separated or a JSON list; the caption is the question) with **Instagram Poll Extended**, **Instagram Comment Prompt** (`instagram_comment_prompt`), **Instagram Paid Partnership** (`instagram_paid_partnership`) and **Instagram Sponsor IDs** (`instagram_sponsor_ids`, up to 2 numeric Instagram user IDs; they turn the label on). Poll and comment prompt: one per post, with a caption, on feed photos, carousels and Reels, not Stories. Sent only when filled. Version 2 only.
+- **Status & History**: **Get Instagram Business Account** (`GET /api/uploadposts/instagram/business-discovery`: ID, followers, bio and recent posts of another Business or Creator account), **Get Instagram Collaboration Invites**, **Get Instagram Collaborative Media**, **Get Instagram Poll Results**, **Get Instagram Prompt Responses** and **Get Instagram Copyright Check** (`media/{media_id}/poll|prompt-responses|copyright`; a photo answers `400 instagram_copyright_video_only`). Version 2 only.
+- **Post Action › Answer Instagram Collaboration Invite**: accept or decline (`POST /api/uploadposts/instagram/collaboration-invites`; 50 answers per account and day). Version 2 only.
+- All of them need the newer Instagram connection: an account connected before it answers `400 instagram_reconnect_required` with a `connect_url`; reconnect Instagram once.
+- production-switches no longer forbids `instagram_poll` and `instagram_paid_partnership` (product tags stay forbidden) and checks the new fields and operations.
+
 ## 0.20.0
 
 - **Instagram music on Reels** (Upload Video › Instagram Fields): **Instagram Audio ID** (`instagram_audio_id`, the `audio_id` of a search result), **Instagram Audio Volume** and **Instagram Video Volume** (1-100; 0 leaves Instagram's default; only sent with an Audio ID). Reels only. Version 2 only.

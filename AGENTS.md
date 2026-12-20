@@ -175,6 +175,7 @@ Agent → Content Generation → Upload Post Node → Multiple Platforms
   - `TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS`: Manual decision later
 - **Video Options**: Share to feed, collaborators, cover URL
 - **Music on Reels**: Monitoring › Search Instagram Audio (trending, search, original sounds) gives an `audio_id`; pass it as Instagram Audio ID on Upload Video (Reels only), with optional track and video volumes (1-100). Needs `audio` in the Instagram account's `capabilities`; otherwise `400 instagram_reconnect_required` with `connect_url`: reconnect Instagram once
+- **Poll, comment prompt, Paid partnership** (Instagram Fields, videos and photos): Instagram Poll Options (2-4 options, the caption is the question) or Instagram Comment Prompt, one per post, not on Stories; Instagram Paid Partnership and Instagram Sponsor IDs (numeric ids from Status & History › Get Instagram Business Account). Results: Get Instagram Poll Results / Get Instagram Prompt Responses. Collaborations: Get Instagram Collaboration Invites, then Post Action › Answer Instagram Collaboration Invite. Copyright: Get Instagram Copyright Check (videos and Reels). All need the newer Instagram connection; otherwise `400 instagram_reconnect_required` with a `connect_url`: reconnect Instagram once.
 - **Best Practice**: Use high-quality, vertical videos for Reels
 
 ### TikTok

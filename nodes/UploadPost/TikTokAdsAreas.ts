@@ -113,14 +113,16 @@ const operationProperties: INodeProperties[] = TIKTOK_ADS_AREAS.map((a) => {
 	const options = Object.entries(a.routes)
 		.map(([value, r]) => ({ name: r.n, value, action: r.s, description: describe(r) }))
 		.sort((x, y) => x.name.localeCompare(y.name));
-	// eslint-disable-next-line n8n-nodes-base/node-param-default-missing
+	// A variable, not options[0].value: n8n's community scan does not honour the
+	// eslint-disable comment and reads a member expression as a missing default.
+	const defaultOperation = options[0].value;
 	return {
 		displayName: 'Operation',
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
 		options,
-		default: options[0].value,
+		default: defaultOperation,
 		displayOptions: show([a.resource]),
 	};
 });

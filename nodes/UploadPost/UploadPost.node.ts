@@ -817,6 +817,27 @@ const applyTiktokOptions = (ctx: ExecutionContext, operation: UploadOperation, f
 	}
 };
 
+/**
+ * A list typed as "a, b, c" or as a JSON list (["Yes, sure", "No"]) for items
+ * that contain a comma. Empty items are dropped.
+ */
+const instagramList = (ctx: ExecutionContext, name: string, label: string): string[] => {
+	const raw = String(ctx.node.getNodeParameter(name, ctx.itemIndex, '') ?? '').trim();
+	if (!raw) return [];
+	let items: unknown[];
+	if (raw.startsWith('[')) {
+		try {
+			const parsed = JSON.parse(raw);
+			items = Array.isArray(parsed) ? parsed : [];
+		} catch {
+			throw new NodeOperationError(ctx.node.getNode(), `${label} is not a valid JSON list`, { itemIndex: ctx.itemIndex });
+		}
+	} else {
+		items = raw.split(',');
+	}
+	return items.map((item) => String(item ?? '').trim()).filter((item) => item !== '');
+};
+
 const applyInstagramOptions = async (ctx: ExecutionContext, operation: UploadOperation, formData: IDataObject) => {
 	const providedMediaType = ctx.node.getNodeParameter('instagramMediaType', ctx.itemIndex, '') as string;
 	let finalMediaType = providedMediaType;
@@ -841,6 +862,25 @@ const applyInstagramOptions = async (ctx: ExecutionContext, operation: UploadOpe
 		if (collaborators) formData.collaborators = collaborators;
 		if (userTags) formData.user_tags = userTags;
 		if (locationId) formData.location_id = locationId;
+
+		// Poll or comment prompt and the Paid partnership label. They need the newer
+		// Instagram connection; the API checks that (and the rules: one add-on per post,
+		// a caption, not on Stories) before uploading anything.
+		const pollOptions = instagramList(ctx, 'instagramPollOptions', 'Instagram Poll Options');
+		if (pollOptions.length) {
+			formData.instagram_poll = JSON.stringify(pollOptions);
+			if (ctx.node.getNodeParameter('instagramPollExtended', ctx.itemIndex, false) === true) {
+				formData.instagram_poll_extended = 'true';
+			}
+		}
+		if (ctx.node.getNodeParameter('instagramCommentPrompt', ctx.itemIndex, false) === true) {
+			formData.instagram_comment_prompt = 'true';
+		}
+		if (ctx.node.getNodeParameter('instagramPaidPartnership', ctx.itemIndex, false) === true) {
+			formData.instagram_paid_partnership = 'true';
+		}
+		const sponsorIds = instagramList(ctx, 'instagramSponsorIds', 'Instagram Sponsor IDs');
+		if (sponsorIds.length) formData.instagram_sponsor_ids = JSON.stringify(sponsorIds);
 	}
 
 	if (operation === 'uploadVideo') {
@@ -1755,6 +1795,13 @@ const buildMonitoringRequest = (ctx: ExecutionContext): RequestConfig => {
 				waitForCompletion: false,
 			};
 		}
+		case 'getInstagramBusinessAccount':
+		case 'getInstagramCollabInvites':
+		case 'getInstagramCollaborativeMedia':
+		case 'getInstagramCopyright':
+		case 'getInstagramPoll':
+		case 'getInstagramPromptResponses':
+			return buildInstagramReadRequest(ctx);
 		case 'searchInstagramAudio': {
 			// Music for Instagram Reels: no query = trending, Audio ID = one audio's details.
 			const qs: IDataObject = {
@@ -1804,8 +1851,66 @@ const buildMonitoringRequest = (ctx: ExecutionContext): RequestConfig => {
 	}
 };
 
+// Reads of the newer Instagram connection: each read sends only its own fields.
+const INSTAGRAM_READ_PATHS: Record<string, string> = {
+	getInstagramBusinessAccount: '/uploadposts/instagram/business-discovery',
+	getInstagramCollabInvites: '/uploadposts/instagram/collaboration-invites',
+	getInstagramCollaborativeMedia: '/uploadposts/instagram/collaborative-media',
+	getInstagramCopyright: '/uploadposts/instagram/media/{media_id}/copyright',
+	getInstagramPoll: '/uploadposts/instagram/media/{media_id}/poll',
+	getInstagramPromptResponses: '/uploadposts/instagram/media/{media_id}/prompt-responses',
+};
+
+const buildInstagramReadRequest = (ctx: ExecutionContext): RequestConfig => {
+	const text = (name: string) => String(ctx.node.getNodeParameter(name, ctx.itemIndex, '') ?? '').trim();
+	const op = ctx.operation;
+	const qs: IDataObject = { profile: ctx.node.getNodeParameter('instagramReadProfile', ctx.itemIndex) as string };
+	let endpoint = INSTAGRAM_READ_PATHS[op];
+	if (endpoint.includes('{media_id}')) {
+		const mediaId = text('instagramReadMediaId');
+		if (!/^\d+$/.test(mediaId)) {
+			throw new NodeOperationError(ctx.node.getNode(), 'Media ID must be the numeric Instagram media ID', { itemIndex: ctx.itemIndex });
+		}
+		endpoint = endpoint.replace('{media_id}', mediaId);
+	}
+	if (op === 'getInstagramBusinessAccount') {
+		qs.username = text('instagramDiscoveryUsername').replace(/^@/, '');
+		qs.media_limit = ctx.node.getNodeParameter('instagramDiscoveryMediaLimit', ctx.itemIndex, 12) as number;
+	}
+	if (op === 'getInstagramCollaborativeMedia') {
+		const lookup = text('instagramCollabMediaId');
+		if (lookup) qs.media_id = lookup;
+	}
+	if (['getInstagramCollabInvites', 'getInstagramCollaborativeMedia', 'getInstagramPromptResponses'].includes(op)) {
+		const limit = ctx.node.getNodeParameter('instagramReadLimit', ctx.itemIndex, 0) as number;
+		if (limit > 0) qs.limit = limit;
+	}
+	if (op !== 'getInstagramCopyright' && op !== 'getInstagramPoll') {
+		const after = text('instagramReadAfter');
+		if (after) qs.after = after;
+	}
+	return { endpoint, method: 'GET', qs, isUploadOperation: false, waitForCompletion: false };
+};
+
 const buildPostActionRequest = (ctx: ExecutionContext): RequestConfig => {
 	switch (ctx.operation) {
+		case 'answerInstagramCollabInvite': {
+			const mediaId = String(ctx.node.getNodeParameter('instagramInviteMediaId', ctx.itemIndex, '') ?? '').trim();
+			if (!/^\d+$/.test(mediaId)) {
+				throw new NodeOperationError(ctx.node.getNode(), 'Invite Media ID must be the numeric Instagram media ID', { itemIndex: ctx.itemIndex });
+			}
+			return {
+				endpoint: '/uploadposts/instagram/collaboration-invites',
+				method: 'POST',
+				body: {
+					profile: ctx.node.getNodeParameter('postActionUser', ctx.itemIndex) as string,
+					media_id: mediaId,
+					accept: ctx.node.getNodeParameter('instagramInviteAnswer', ctx.itemIndex, 'accept') === 'accept',
+				},
+				isUploadOperation: false,
+				waitForCompletion: false,
+			};
+		}
 		case 'retryPost': {
 			const body: IDataObject = {};
 			const requestId = ctx.node.getNodeParameter('retryRequestId', ctx.itemIndex, '') as string;
@@ -3110,6 +3215,12 @@ class UploadPostV2 implements INodeType {
 					{ name: 'Get Analytics', value: 'getAnalytics', action: 'Get analytics', description: 'Retrieve aggregated analytics for uploads' },
 					{ name: 'Get Cached Post Analytics', value: 'getCachedPostAnalytics', action: 'Get cached post analytics', description: 'Replay per-post metrics already fetched for a profile instead of querying the platforms again, so it is not subject to the live analytics rate limit (100 requests / 5 minutes). Only contains posts previously fetched through Get Post Analytics; there is no background refresh, so captured_at is the last time that post was read live. Use Get Post Analytics to refresh a post, and this operation for bulk re-reads.' },
 					{ name: 'Get Google Business Locations', value: 'getGoogleBusinessLocations', action: 'Get google business locations', description: 'List Google Business Profile locations for a profile' },
+					{ name: 'Get Instagram Business Account', value: 'getInstagramBusinessAccount', action: 'Get an instagram business account', description: 'Public data of another Instagram Business or Creator account by username: ID, followers, bio and recent public posts. Its ID is what Instagram Sponsor IDs take.' },
+					{ name: 'Get Instagram Collaboration Invites', value: 'getInstagramCollabInvites', action: 'Get instagram collaboration invites', description: 'Posts, Reels and carousels other accounts invited this Instagram account to co-author. Answer one with Post Action › Answer Instagram Collaboration Invite.' },
+					{ name: 'Get Instagram Collaborative Media', value: 'getInstagramCollaborativeMedia', action: 'Get instagram collaborative media', description: 'Posts of other accounts this Instagram account already co-authors, with their counters' },
+					{ name: 'Get Instagram Copyright Check', value: 'getInstagramCopyright', action: 'Get an instagram copyright check', description: 'Meta\'s copyright check of a video or Reel the Instagram account published: status, whether matches were found, owner, policy and matched segments' },
+					{ name: 'Get Instagram Poll Results', value: 'getInstagramPoll', action: 'Get instagram poll results', description: 'Options and share of votes of a poll published with Instagram Poll Options' },
+					{ name: 'Get Instagram Prompt Responses', value: 'getInstagramPromptResponses', action: 'Get instagram prompt responses', description: 'Comments answering a post published with Instagram Comment Prompt' },
 					{ name: 'Get Job Status', value: 'getJobStatus', action: 'Get job status', description: 'Check the status of a scheduled or queued post using the job_id' },
 					{ name: 'Get Media', value: 'getMedia', action: 'Get media', description: 'List published media for a connected network (LinkedIn, Facebook, Instagram, YouTube, and others the API exposes)' },
 					{ name: 'Get Platform Metrics', value: 'getPlatformMetrics', action: 'Get platform metrics', description: 'List the analytics metrics available for each platform' },
@@ -4406,6 +4517,7 @@ class UploadPostV2 implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Answer Instagram Collaboration Invite', value: 'answerInstagramCollabInvite', action: 'Answer an instagram collaboration invite', description: 'Accept or decline an invite to co-author another account\'s Instagram post' },
 					{ name: 'Edit Post', value: 'editPost', action: 'Edit a published post', description: 'Update caption or metadata on a live post. Fields you omit are left unchanged.' },
 					{ name: 'Repost', value: 'repostPost', action: 'Repost a post', description: 'Repost on LinkedIn, X or Threads, or forward / copy a Telegram post to the same chat or another one' },
 					{ name: 'Retry Post', value: 'retryPost', action: 'Retry a failed upload', description: 'Re-enqueue platforms that failed on an upload without re-uploading media. Provide request ID or job ID.' },
@@ -4427,7 +4539,7 @@ class UploadPostV2 implements INodeType {
 				displayOptions: {
 					show: {
 						resource: ['postActions'],
-						operation: ['unpublishPost', 'editPost', 'repostPost', 'savePin'],
+						operation: ['unpublishPost', 'editPost', 'repostPost', 'savePin', 'answerInstagramCollabInvite'],
 					},
 				},
 			},
@@ -4612,6 +4724,28 @@ class UploadPostV2 implements INodeType {
 						description: 'Optional board section to save the pin to',
 					},
 				],
+			},
+			{
+				displayName: 'Invite Media ID',
+				name: 'instagramInviteMediaId',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'Numeric media ID of the invite, from Status & History › Get Instagram Collaboration Invites',
+				displayOptions: { show: { resource: ['postActions'], operation: ['answerInstagramCollabInvite'] } },
+			},
+			{
+				displayName: 'Answer',
+				name: 'instagramInviteAnswer',
+				type: 'options',
+				required: true,
+				options: [
+					{ name: 'Accept', value: 'accept', description: 'The account shows as co-author of that post' },
+					{ name: 'Decline', value: 'decline' },
+				],
+				default: 'accept',
+				description: 'Instagram allows 50 answers per account and day. Needs the newer Instagram connection: an Instagram account connected before it answers 400 instagram_reconnect_required with a connect_url until Instagram is reconnected once. A 502 instagram_write_outcome_unknown means Instagram did not answer: check the invites before trying again.',
+				displayOptions: { show: { resource: ['postActions'], operation: ['answerInstagramCollabInvite'] } },
 			},
 
 			// Operations for Insights
@@ -5425,6 +5559,79 @@ class UploadPostV2 implements INodeType {
 						type: 'string',
 						default: '',
 						description: 'Song title, artist or keywords (up to 100 characters). Leave empty to get what is trending.',
+					},
+				],
+			},
+			{
+				displayName: 'User Identifier Name or ID',
+				name: 'instagramReadProfile',
+				type: 'options',
+				noDataExpression: true,
+				required: true,
+				default: '',
+				description: 'Profile with Instagram connected. Needs the newer Instagram connection: an Instagram account connected before it answers 400 instagram_reconnect_required with a connect_url until Instagram is reconnected once. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				typeOptions: { loadOptionsMethod: 'getUserProfiles' },
+				displayOptions: { show: { resource: ['monitoring'], operation: ['getInstagramBusinessAccount', 'getInstagramCollabInvites', 'getInstagramCollaborativeMedia', 'getInstagramCopyright', 'getInstagramPoll', 'getInstagramPromptResponses'] } },
+			},
+			{
+				displayName: 'Instagram Username',
+				name: 'instagramDiscoveryUsername',
+				type: 'string',
+				required: true,
+				default: '',
+				placeholder: 'brand',
+				description: 'Username of the other Business or Creator account, with or without @. Personal and age-gated accounts return nothing.',
+				displayOptions: { show: { resource: ['monitoring'], operation: ['getInstagramBusinessAccount'] } },
+			},
+			{
+				displayName: 'Media ID',
+				name: 'instagramReadMediaId',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'Numeric Instagram media ID of the post (as returned by the upload or Get Media). Copyright checks exist only for videos and Reels: a photo or carousel answers 400 instagram_copyright_video_only.',
+				displayOptions: { show: { resource: ['monitoring'], operation: ['getInstagramCopyright', 'getInstagramPoll', 'getInstagramPromptResponses'] } },
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: { show: { resource: ['monitoring'], operation: ['getInstagramBusinessAccount', 'getInstagramCollabInvites', 'getInstagramCollaborativeMedia', 'getInstagramPromptResponses'] } },
+				options: [
+					{
+						displayName: 'After (Cursor)',
+						name: 'instagramReadAfter',
+						type: 'string',
+						default: '',
+						description: 'The next_cursor of the previous page',
+					},
+					{
+						displayName: 'Limit',
+						name: 'instagramReadLimit',
+						type: 'number',
+						typeOptions: { minValue: 1, maxValue: 50 },
+						default: 50,
+						description: 'Max number of results to return',
+						displayOptions: { show: { '/operation': ['getInstagramCollabInvites', 'getInstagramCollaborativeMedia', 'getInstagramPromptResponses'] } },
+					},
+					{
+						displayName: 'Look up Media ID',
+						name: 'instagramCollabMediaId',
+						type: 'string',
+						default: '',
+						description: 'Return only this co-authored post (numeric Instagram media ID)',
+						displayOptions: { show: { '/operation': ['getInstagramCollaborativeMedia'] } },
+					},
+					{
+						displayName: 'Recent Posts',
+						name: 'instagramDiscoveryMediaLimit',
+						type: 'number',
+						typeOptions: { minValue: 0, maxValue: 50 },
+						default: 12,
+						description: 'How many recent public posts of the account to include (0-50)',
+						displayOptions: { show: { '/operation': ['getInstagramBusinessAccount'] } },
 					},
 				],
 			},
@@ -6382,6 +6589,14 @@ class UploadPostV2 implements INodeType {
 						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
 					},
 					{
+						displayName: 'Instagram Comment Prompt',
+						name: 'instagramCommentPrompt',
+						type: 'boolean',
+						default: false,
+						description: 'Whether the caption becomes a prompt that people answer in the comments (instagram_comment_prompt). Needs a non-empty caption; feed photos, carousels and Reels, not Stories; one add-on per post, so not together with Instagram Poll Options. Read the answers with Status & History › Get Instagram Prompt Responses. Needs the newer Instagram connection: an Instagram account connected before it fails with 400 instagram_reconnect_required and a connect_url (checked before anything is uploaded) until Instagram is reconnected once.',
+						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
+					},
+					{
 						displayName: 'Instagram Cover URL or Binary (Video)',
 						name: 'instagramCoverUrl',
 						type: 'string',
@@ -6413,12 +6628,45 @@ class UploadPostV2 implements INodeType {
 						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
 					},
 					{
+						displayName: 'Instagram Paid Partnership',
+						name: 'instagramPaidPartnership',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to add Instagram\'s "Paid partnership" label (instagram_paid_partnership). Instagram Sponsor IDs turn it on too. Needs the newer Instagram connection: an Instagram account connected before it fails with 400 instagram_reconnect_required and a connect_url (checked before anything is uploaded) until Instagram is reconnected once.',
+						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
+					},
+					{
+						displayName: 'Instagram Poll Extended',
+						name: 'instagramPollExtended',
+						type: 'boolean',
+						default: false,
+						description: 'Whether the poll stays open longer than Instagram\'s default of 3 days (instagram_poll_extended). Only sent with Instagram Poll Options.',
+						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
+					},
+					{
+						displayName: 'Instagram Poll Options',
+						name: 'instagramPollOptions',
+						type: 'string',
+						default: '',
+						placeholder: 'Yes, No',
+						description: 'A poll on the post (instagram_poll): 2-4 options of 1-25 characters, comma-separated, or a JSON list such as ["Yes, sure", "No"] when an option has a comma. The caption is the question, so it must not be empty. Feed photos, carousels and Reels, not Stories; one add-on per post, so not together with Instagram Comment Prompt. Read the votes with Status & History › Get Instagram Poll Results. Needs the newer Instagram connection: an Instagram account connected before it fails with 400 instagram_reconnect_required and a connect_url (checked before anything is uploaded) until Instagram is reconnected once.',
+						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
+					},
+					{
 						displayName: 'Instagram Share to Feed (Video)',
 						name: 'instagramShareToFeed',
 						type: 'boolean',
 						default: true,
 						description: 'Whether to share Instagram video (Reel/Story) to feed. Only for Upload Video with Regular Reels.',
 						displayOptions: { show: { '/operation': ['uploadVideo'], '/instagramShareMode': ['CUSTOM'] } },
+					},
+					{
+						displayName: 'Instagram Sponsor IDs (Paid Partnership)',
+						name: 'instagramSponsorIds',
+						type: 'string',
+						default: '',
+						description: 'Up to 2 brands of the "Paid partnership" label (instagram_sponsor_ids), as comma-separated numeric Instagram user IDs; Status & History › Get Instagram Business Account returns a brand\'s ID from its username. Sending them turns the label on. Needs the newer Instagram connection: an Instagram account connected before it fails with 400 instagram_reconnect_required and a connect_url (checked before anything is uploaded) until Instagram is reconnected once.',
+						displayOptions: { show: { '/operation': ['uploadVideo', 'uploadPhotos'] } },
 					},
 					{
 						displayName: 'Instagram Thumb Offset (Video)',
