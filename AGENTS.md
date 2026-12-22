@@ -1,5 +1,7 @@
 # Upload Post Node - Agent Integration Guide
 
+> **Working on this repo's code?** This file is a usage guide for agents that run the node in n8n, not a set of repo rules. The code is in `nodes/` and `credentials/`; run `npm run lint` and `npm test` before you push. Pushing a `package.json` change to `main` triggers the npm publish workflow.
+
 This guide explains how AI agents can effectively use the Upload Post node in n8n workflows to automate social media content publishing across multiple platforms.
 
 ## Overview
