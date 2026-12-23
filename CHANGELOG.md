@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0
+
+- New **X Ad** resource. Ads on your own X ad account: X charges the spend, Upload-Post never does, and campaigns and line items are created paused unless Status is Active. Amounts are in the ad account's currency (the node converts them to micros). Version 2 only.
+  - **Boost Post** (campaign, line item, targeting and promoted post in one call), campaigns and line items (Create, List, Get, Update, Pause, Resume, Delete), **Promote Post**, **List / Delete Promoted Post**, **List Posts** and **Create Post** (promoted only by default).
+  - **Add / List / Delete Targeting** and **Search Targeting Values**, custom audiences and their users, lead forms (read only) and **Get Insights**.
+  - **Get Connect Link**, **List Sign-In Accounts**, **Connect Account**, **List / Get / Disconnect Account**, **Get Account Access**, **List Funding Instruments** and **List Promotable Users**. The ad account goes in the `X-Ads-Account-Id` header; the profile in the query.
+  - X's rules are in the field descriptions: a campaign takes no daily budget and each line item needs one, the line items of a campaign share one objective, Followers needs Product Type Promoted Account, and without targeting X serves the ads worldwide.
+  - Deletes need **Confirm Delete**. The node never repeats a write; set an **Idempotency Key** (Additional Fields) before you turn on Retry On Fail.
+
 ## 0.21.0
 
 - **Instagram poll, comment prompt and Paid partnership** (Upload Video and Upload Photo(s) › Instagram Fields): **Instagram Poll Options** (`instagram_poll`: 2-4 options of 1-25 characters, comma-separated or a JSON list; the caption is the question) with **Instagram Poll Extended**, **Instagram Comment Prompt** (`instagram_comment_prompt`), **Instagram Paid Partnership** (`instagram_paid_partnership`) and **Instagram Sponsor IDs** (`instagram_sponsor_ids`, up to 2 numeric Instagram user IDs; they turn the label on). Poll and comment prompt: one per post, with a caption, on feed photos, carousels and Reels, not Stories. Sent only when filled. Version 2 only.

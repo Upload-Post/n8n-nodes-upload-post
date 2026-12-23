@@ -59,7 +59,7 @@ const upload = (operation, extra) => ({
 
 
 const fs = require('node:fs');
-const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/NetworkOperations.ts', 'nodes/UploadPost/TikTokAdsOperations.ts', 'nodes/UploadPost/PinterestAdsOperations.ts', 'README.md']
+const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/NetworkOperations.ts', 'nodes/UploadPost/TikTokAdsOperations.ts', 'nodes/UploadPost/PinterestAdsOperations.ts', 'nodes/UploadPost/XAdsOperations.ts', 'README.md']
 	.map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
 
 test('nothing that is off in production is offered', () => {

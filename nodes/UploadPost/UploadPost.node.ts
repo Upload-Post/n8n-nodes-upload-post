@@ -36,6 +36,7 @@ import { buildPhoneNumberRequest, phoneNumberProperties, withPhoneNumberNextStep
 import { buildTiktokAdsRequest, tiktokAdsProperties } from './TikTokAdsOperations';
 import { buildTiktokAdsAreaRequest, isTiktokAdsAreaResource, tiktokAdsAreaProperties } from './TikTokAdsAreas';
 import { buildPinterestAdsRequest, pinterestAdsProperties } from './PinterestAdsOperations';
+import { buildXAdsRequest, xAdsProperties } from './XAdsOperations';
 
 import {
 	MANUAL_FACEBOOK_VALUE,
@@ -2958,6 +2959,9 @@ const buildRequestConfig = async (ctx: ExecutionContext): Promise<RequestConfig>
 	if (resource === 'pinterestAds') {
 		return buildPinterestAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
+	if (resource === 'xAds') {
+		return buildXAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
+	}
 	if (resource === 'youtube') {
 		return buildYoutubeRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
@@ -3179,6 +3183,7 @@ class UploadPostV2 implements INodeType {
 					{ name: 'TikTok Ad: Smart+', value: 'tiktokAdsSmartPlus' },
 					{ name: 'Upload', value: 'uploads' },
 					{ name: 'User', value: 'users' },
+					{ name: 'X Ad', value: 'xAds' },
 					{ name: 'YouTube', value: 'youtube' },
 				],
 				default: 'uploads',
@@ -3189,6 +3194,7 @@ class UploadPostV2 implements INodeType {
 			...tiktokAdsProperties,
 			...tiktokAdsAreaProperties,
 			...pinterestAdsProperties,
+			...xAdsProperties,
 			{
 				displayName: 'Operation',
 				name: 'operation',
