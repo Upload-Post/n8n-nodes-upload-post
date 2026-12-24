@@ -37,6 +37,7 @@ import { buildTiktokAdsRequest, tiktokAdsProperties } from './TikTokAdsOperation
 import { buildTiktokAdsAreaRequest, isTiktokAdsAreaResource, tiktokAdsAreaProperties } from './TikTokAdsAreas';
 import { buildPinterestAdsRequest, pinterestAdsProperties } from './PinterestAdsOperations';
 import { buildXAdsRequest, xAdsProperties } from './XAdsOperations';
+import { buildLinkedinAdsRequest, linkedinAdsProperties } from './LinkedInAdsOperations';
 
 import {
 	MANUAL_FACEBOOK_VALUE,
@@ -2962,6 +2963,9 @@ const buildRequestConfig = async (ctx: ExecutionContext): Promise<RequestConfig>
 	if (resource === 'xAds') {
 		return buildXAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
+	if (resource === 'linkedinAds') {
+		return buildLinkedinAdsRequest(ctx.node, ctx.itemIndex, ctx.operation);
+	}
 	if (resource === 'youtube') {
 		return buildYoutubeRequest(ctx.node, ctx.itemIndex, ctx.operation);
 	}
@@ -3163,6 +3167,7 @@ class UploadPostV2 implements INodeType {
 					{ name: 'Direct Message', value: 'dms' },
 					{ name: 'Google Business', value: 'googleBusiness' },
 					{ name: 'Insight', value: 'insights' },
+					{ name: 'LinkedIn Ad', value: 'linkedinAds' },
 					{ name: 'Phone Number', value: 'phoneNumbers' },
 					{ name: 'Pinterest Ad', value: 'pinterestAds' },
 					{ name: 'Post Action', value: 'postActions' },
@@ -3195,6 +3200,7 @@ class UploadPostV2 implements INodeType {
 			...tiktokAdsAreaProperties,
 			...pinterestAdsProperties,
 			...xAdsProperties,
+			...linkedinAdsProperties,
 			{
 				displayName: 'Operation',
 				name: 'operation',

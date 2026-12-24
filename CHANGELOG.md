@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0
+
+- New **LinkedIn Ad** resource. Ads on your own LinkedIn ad account: LinkedIn charges the spend, Upload-Post never does, and everything is created as a draft unless Status is Active. Amounts are in the ad account's currency. Version 2 only.
+  - **Boost Post** (campaign group, campaign, targeting and creative for a Page post in one call), and campaign groups, campaigns and creatives (Create, List, Get, Update, Pause, Resume, Archive, Delete).
+  - **List Targeting Facets**, **Search Targeting Values**, **Count Audience**, **Get Budget Pricing**, **Get Insights**, **List Pages**, **List Page Posts**, **Create Post** (only shows as an ad) and **Upload Image** (from a URL).
+  - **List Leads**, lead forms (Create, List, Get, Update), conversion rules (Create, List, Update, **Associate Conversion**) and **Send Conversion Events**.
+  - **Get Connect Link**, **List Sign-In Accounts**, **Connect Account**, **List / Get / Update / Disconnect Account** and **List / Set / Remove Account User**. It is its own LinkedIn sign-in: the LinkedIn connection you publish with is not touched. The ad account goes in the `X-Ads-Account-Id` header; the profile in the query.
+  - Deletes need **Confirm Delete**. The node never repeats a write; set an **Idempotency Key** (Additional Fields), where the operation has it, before you turn on Retry On Fail.
+
 ## 0.22.0
 
 - New **X Ad** resource. Ads on your own X ad account: X charges the spend, Upload-Post never does, and campaigns and line items are created paused unless Status is Active. Amounts are in the ad account's currency (the node converts them to micros). Version 2 only.

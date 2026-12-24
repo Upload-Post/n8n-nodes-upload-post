@@ -59,12 +59,12 @@ const upload = (operation, extra) => ({
 
 
 const fs = require('node:fs');
-const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/NetworkOperations.ts', 'nodes/UploadPost/TikTokAdsOperations.ts', 'nodes/UploadPost/PinterestAdsOperations.ts', 'nodes/UploadPost/XAdsOperations.ts', 'README.md']
+const SOURCES = ['nodes/UploadPost/UploadPost.node.ts', 'nodes/UploadPost/NetworkOperations.ts', 'nodes/UploadPost/TikTokAdsOperations.ts', 'nodes/UploadPost/PinterestAdsOperations.ts', 'nodes/UploadPost/XAdsOperations.ts', 'nodes/UploadPost/LinkedInAdsOperations.ts', 'README.md']
 	.map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
 
 test('nothing that is off in production is offered', () => {
 	for (const marker of [
-		'/ads/meta', '/ads/linkedin', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection',
+		'/ads/meta', 'ads/linkedin/audiences', 'atched audience', 'linkedin_ads_disabled', 'spark/authorize-post', 'tiktok_spark_scope_missing', 'authorization_days', 'post_auth_code', 'instagram_mention_received', 'message_reactions', 'messaging_seen', 'instagram_connection',
 		'instagram_product_tags', 'facebook_tags', 'linkedin/reactions',
 		'participant_ids', 'include_users', 'Not Generally Available Yet', 'whatsapp/flows', 'visitor-posts',
 	]) {
