@@ -14,34 +14,26 @@ on:
         default: true
         type: boolean
 
+# Two jobs on purpose: `build` runs the project's dependencies and has no
+# publish rights; `publish` has them and only handles the finished tarball.
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # mints the OIDC token npm trades for publish rights
+    outputs:
+      new: ${{ steps.version_check.outputs.new }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-
-      # Trusted publishing needs npm >= 11.5.1, which Node 24 already bundles.
-      # Do NOT `npm install -g npm@latest` here: upgrading npm in place leaves
-      # its own tree short of `sigstore`, and `--provenance` then dies on it.
-      - name: Check npm supports trusted publishing
-        run: |
-          NPM_VERSION=$(npm --version)
-          echo "npm $NPM_VERSION"
-          MIN=11.5.1
-          if [ "$(printf '%s\n%s\n' "$MIN" "$NPM_VERSION" | sort -V | head -1)" != "$MIN" ]; then
-            echo "::error::npm $NPM_VERSION is older than $MIN, which trusted publishing requires"
-            exit 1
-          fi
 
       - name: Check if version is new
         id: version_check
@@ -60,19 +52,71 @@ jobs:
           fi
 
       - name: Install dependencies
-        if: steps.version_check.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
-        run: npm ci
+        if: steps.version_check.outputs.new == 'true' || inputs.dry_run == true
+        run: npm ci --ignore-scripts
 
-      - name: Build (if needed)
-        if: steps.version_check.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
-        run: npm run build --if-present
+      # prepublishOnly (build + lint) does not run for a ready-made tarball,
+      # so it runs here.
+      - name: Build, lint and pack
+        if: steps.version_check.outputs.new == 'true' || inputs.dry_run == true
+        run: |
+          npm run prepublishOnly
+          mkdir package-out
+          npm pack --ignore-scripts --pack-destination package-out
+
+      - name: Upload tarball
+        if: steps.version_check.outputs.new == 'true' || inputs.dry_run == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: package-out/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Test
+        if: steps.version_check.outputs.new == 'true' || inputs.dry_run == true
+        run: node --test test/*.test.js
+
+  publish:
+    needs: build
+    if: needs.build.outputs.new == 'true' || inputs.dry_run == true
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # mints the OIDC token npm trades for publish rights
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm >= 11.5.1, which Node 24 already bundles.
+      # Do NOT `npm install -g npm@latest` here: upgrading npm in place leaves
+      # its own tree short of `sigstore`, and `--provenance` then dies on it.
+      - name: Check npm supports trusted publishing
+        run: |
+          NPM_VERSION=$(npm --version)
+          echo "npm $NPM_VERSION"
+          MIN=11.5.1
+          if [ "$(printf '%s\n%s\n' "$MIN" "$NPM_VERSION" | sort -V | head -1)" != "$MIN" ]; then
+            echo "::error::npm $NPM_VERSION is older than $MIN, which trusted publishing requires"
+            exit 1
+          fi
+
+      - name: Download tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: package-out
 
       # No NODE_AUTH_TOKEN: npm authenticates via the OIDC token, and the
       # trusted publisher is configured on npmjs.com against this repo+workflow.
+      # --force only skips "version already published", so a dry run also works
+      # between releases; --dry-run never uploads.
       - name: Publish to npm (dry-run)
         if: ${{ inputs.dry_run == true }}
-        run: npm publish --provenance --access public --dry-run
+        run: npm publish ./package-out/*.tgz --provenance --access public --ignore-scripts --dry-run --force
 
       - name: Publish to npm
-        if: (steps.version_check.outputs.new == 'true' && inputs.dry_run != true) || github.event_name == 'release'
-        run: npm publish --provenance --access public
+        if: ${{ inputs.dry_run != true }}
+        run: npm publish ./package-out/*.tgz --provenance --access public --ignore-scripts
