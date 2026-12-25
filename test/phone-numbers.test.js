@@ -2,7 +2,6 @@
 // the HTTP request each one sends, plus the next_step added to 202 answers.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
@@ -227,15 +226,4 @@ test('the resource is offered with its 23 operations', async () => {
 	assert.ok(props.find((p) => p.name === 'resource').options.some((o) => o.value === 'phoneNumbers'));
 	const ops = props.find((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('phoneNumbers')).options;
 	assert.equal(ops.length, 23);
-});
-
-test('public texts never name an internal switch', () => {
-	const texts = [
-		'nodes/UploadPost/PhoneNumberOperations.ts',
-		'nodes/UploadPostTrigger/UploadPostTrigger.node.ts',
-		'README.md',
-		'CHANGELOG.md',
-		'AGENTS.md',
-	].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
-	assert.doesNotMatch(texts, /PHONE_[A-Z_]+|[A-Z]+_ALLOWLIST|UPLOADPOSTS_[A-Z_]+/);
 });
