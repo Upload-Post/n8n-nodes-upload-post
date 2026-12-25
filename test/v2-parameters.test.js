@@ -101,36 +101,71 @@ const readV2 = (resolved, name) => {
 
 const nodeStub = (typeVersion) => ({ id: 'n', name: 'Upload Post', type: 'uploadPost', typeVersion, position: [0, 0], parameters: {} });
 
-const check = (params, label) => {
-	const r1 = NodeHelpers.getNodeParameters(v1, params, true, false, nodeStub(1));
-	const r2 = NodeHelpers.getNodeParameters(v2, toV2(params), true, false, nodeStub(2));
+// n8n goes over every property of the node in each case, and most belong to other operations.
+// With the resource, operation and platform of the case those can never show, so they are left
+// out. The ones some field depends on stay: n8n reads their value even when they are hidden.
+const dependedOn = new Set();
+const collectDependedOn = (props) => {
+	for (const p of props) {
+		for (const rules of Object.values(p.displayOptions || {})) {
+			for (const key of Object.keys(rules)) dependedOn.add(key.replace(/^\//, ''));
+		}
+		for (const o of p.options || []) collectDependedOn(o.values || [o]);
+	}
+};
+collectDependedOn(v1);
+collectDependedOn(v2);
+const canShow = (props, base, typeVersion) => props.filter((p) => {
+	if (!p.displayOptions || dependedOn.has(p.name)) return true;
+	const displayOptions = {};
+	for (const [type, rules] of Object.entries(p.displayOptions)) {
+		displayOptions[type] = Object.fromEntries(Object.entries(rules).filter(([key]) => key in base));
+	}
+	return NodeHelpers.displayParameter(base, { displayOptions }, nodeStub(typeVersion), base);
+});
+
+const check = (params, label, props1, props2) => {
+	const r1 = NodeHelpers.getNodeParameters(props1, params, true, false, nodeStub(1));
+	const r2 = NodeHelpers.getNodeParameters(props2, toV2(params), true, false, nodeStub(2));
 	for (const name of [...movedNames, ...selectorValues.keys()]) {
 		const a = readV1(r1, name);
-		const b = readV2(r2, name);
 		// A field version 1 does not show is never sent; version 2 answers its default there.
 		if (a === FALLBACK) continue;
-		assert.deepEqual(b, a, `${label}: ${name}`);
+		assert.deepEqual(readV2(r2, name), a, `${label}: ${name}`);
 	}
 };
 
-const scenarios = [];
+const groups = [];
 for (const { resource, operation } of operations) {
 	const platforms = resource === 'uploads' ? PLATFORMS : [undefined];
 	for (const platform of platforms) {
 		const base = { resource, operation, user: 'acme' };
 		if (platform) base.platform = [platform];
-		scenarios.push([base, `${resource}/${operation}/${platform ?? '-'} defaults`]);
-		const filled = { ...base };
-		for (const name of movedNames) {
-			const def = v1ByName.get(name);
-			if (def) filled[name] = sample(def);
-		}
-		scenarios.push([filled, `${resource}/${operation}/${platform ?? '-'} filled`]);
-		for (const [name, values] of selectorValues) {
-			for (const value of values) scenarios.push([{ ...filled, [name]: value }, `${resource}/${operation}/${platform ?? '-'} ${name}=${value}`]);
-		}
+		groups.push([base, `${resource}/${operation}/${platform ?? '-'}`]);
 	}
 }
+const choices = [...selectorValues].flatMap(([name, values]) => values.map((value) => [name, value]));
+
+const checkGroup = (base, label) => {
+	const props1 = canShow(v1, base, 1);
+	const props2 = canShow(v2, base, 2);
+	check(base, `${label} defaults`, props1, props2);
+	const filled = { ...base };
+	for (const name of movedNames) {
+		const def = v1ByName.get(name);
+		if (def) filled[name] = sample(def);
+	}
+	check(filled, `${label} filled`, props1, props2);
+	for (const [name, value] of choices) {
+		// One field at a time on the same object: copying it 67,000 times takes as long as the checks.
+		const had = name in filled;
+		const before = filled[name];
+		filled[name] = value;
+		check(filled, `${label} ${name}=${value}`, props1, props2);
+		if (had) filled[name] = before;
+		else delete filled[name];
+	}
+};
 
 test('every field version 1 had at the top level has one home in version 2', () => {
 	for (const name of v1Names) {
@@ -139,8 +174,8 @@ test('every field version 1 had at the top level has one home in version 2', () 
 	assert.ok(movedNames.length > 300, `only ${movedNames.length} fields moved`);
 });
 
-test(`version 2 reads the same values as version 1 (${scenarios.length} cases)`, () => {
-	for (const [params, label] of scenarios) check(params, label);
+test(`version 2 reads the same values as version 1 (${groups.length * (2 + choices.length)} cases)`, () => {
+	for (const [base, label] of groups) checkGroup(base, label);
 });
 
 test('a field left out of its collection reads as its version 1 default', () => {
