@@ -307,3 +307,8 @@ For comprehensive technical documentation including all API endpoints, parameter
 Complete API reference in LLM-friendly format with all endpoints, parameters, and examples.
 
 This integration enables AI agents to seamlessly publish content across social media platforms while maintaining platform-specific optimization and proper error handling.
+
+## Comments stay true (every feature, every fix)
+- When you change behaviour, reread the comments, docstrings and docs that describe it (same file, callers, and a search for the old name or number). Fix or delete the stale ones in the same commit.
+- If a comment and the code disagree, find out which one is wrong before you edit either.
+- Comment only what the code cannot show: a platform limit, an odd case, why the obvious way fails. Do not restate the next line or tell change history (git has it).
